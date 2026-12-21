@@ -11,7 +11,7 @@
 Tideway 0.9.1 ships the fixes from the November 2026 security review (#12 to #22). It is a
 drop-in update for `^0.9` apps: `cargo semver-checks` against 0.9.0 finds no breaking API
 changes, so `cargo update -p tideway` picks it up. Apps on 0.8 still need the
-[0.9.0 upgrade](../../docs/upgrading.md#08x-to-090-breaking-changes); set `tideway = "0.9.1"`.
+[0.9.0 upgrade](https://github.com/jordcodes/tideway-rs/blob/main/docs/upgrading.md#08x-to-090-breaking-changes); set `tideway = "0.9.1"`.
 
 Some fixes change behaviour a deployment may notice:
 

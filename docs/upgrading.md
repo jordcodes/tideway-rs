@@ -95,9 +95,11 @@ and no code needs to change to compile. Coming from 0.8.x, set `tideway = "0.9.1
 0.8.x to 0.9.0 sections below first. The security fixes in 0.9.1 change some behavior; check the
 ones your application uses:
 
-- A blank Stripe webhook secret no longer verifies anything. `WebhookHandler::with_secrets`
+- A blank webhook secret no longer verifies anything. For Stripe, `WebhookHandler::with_secrets`
   returns an error for a blank secret, and an app whose only secret is blank rejects every
-  webhook, so make sure `STRIPE_WEBHOOK_SECRET` (or the variable your app reads) is set.
+  webhook, so make sure `STRIPE_WEBHOOK_SECRET` (or the variable your app reads) is set. A
+  `webhooks::HmacSha256Verifier` with a blank secret rejects every signature and logs a warning,
+  so check the secrets of other signed webhooks too.
 - `ValidatedJson` returns 413 for an oversized body and 415 without a JSON `Content-Type`,
   instead of 400. JSON error messages no longer name fields or types. Update clients or tests
   that assert on those statuses or messages.

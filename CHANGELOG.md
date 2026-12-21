@@ -23,8 +23,11 @@ under Changed; see `docs/upgrading.md#090-to-091-behavior-changes`.
   secrets, including ones added with `with_additional_secret`, and fails when none are left;
   `WebhookHandler::with_secrets` rejects a blank secret. `HmacSha256Verifier` rejects every
   signature when its secret is blank.
-- Updated `lettre` to 0.11.24 (RUSTSEC-2026-0560 to RUSTSEC-2026-0565) and `quinn-udp` to 0.5.16
-  (RUSTSEC-2026-0538).
+- Raised the minimum `lettre` to 0.11.26 (RUSTSEC-2026-0560 to RUSTSEC-2026-0565 and
+  RUSTSEC-2026-0665 to RUSTSEC-2026-0669), `serde_json` to 1.0.157 (RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650, RUSTSEC-2026-0659), `url` to 2.5.9 (RUSTSEC-2026-0592) and `cookie` to 0.18.3
+  (RUSTSEC-2026-0594). `quinn-udp` 0.5.16 (RUSTSEC-2026-0538) is only a `Cargo.lock` update, so
+  apps pick it up with `cargo update -p quinn-udp`.
 - Login for an unknown account now hashes the submitted password, so its timing matches a real
   check. Passwords longer than 1024 bytes get "Invalid credentials" before the user lookup.
 - JWT verifiers and `TokenRefreshFlow` check the `nbf` (not before) claim, which `jsonwebtoken`
@@ -157,7 +160,9 @@ own their files.
 - The generated admin organization list counts members with one `GROUP BY` query and reports 0
   for empty organizations instead of leaving them out.
 - `tideway resource --wire` no longer panics when the file's last line has no trailing newline.
-- `tideway doctor`'s OpenAPI coverage warning no longer swaps its counts.
+- `tideway doctor`'s OpenAPI coverage warning names the missing routes and suggests the
+  `tideway resource --wire` command. It had the two swapped, listing the command as the missing
+  routes and the routes as the command to run.
 - The `Toaster` import is added to `App.vue` for every `<script setup>` form.
 - `tideway dev` watches the project root non-recursively and each top-level directory except
   `target`, `.git` and `node_modules` recursively, so large build or dependency trees no longer
