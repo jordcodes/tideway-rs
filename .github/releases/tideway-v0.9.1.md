@@ -48,11 +48,16 @@ Some fixes change behaviour a deployment may notice:
 
 ### DX Gate Status
 
-- [ ] quickstart parity (`bash scripts/check_quickstart_parity.sh`)
-- [ ] docs drift (`bash scripts/check_docs_drift.sh`)
-- [ ] scaffold idempotency (`cargo test -p tideway-cli --test plan_mode_mutating_commands_test` and `cargo test -p tideway-cli --test resource_command_test`)
-- [ ] golden path integration tests (`cargo test -p tideway-cli --test dx_golden_path_test`)
-- [ ] downstream upgrade contract (`bash scripts/check_downstream_upgrade.sh`)
+- [x] quickstart parity (`bash scripts/check_quickstart_parity.sh`)
+- [x] docs drift (`bash scripts/check_docs_drift.sh`)
+- [x] scaffold idempotency (`cargo test -p tideway-cli --test plan_mode_mutating_commands_test` and `cargo test -p tideway-cli --test resource_command_test`)
+- [x] golden path integration tests (`cargo test -p tideway-cli --test dx_golden_path_test`)
+- [x] downstream upgrade contract (`bash scripts/check_downstream_upgrade.sh`)
+
+Also passing: `scripts/verify.sh` (`cargo test -p tideway` with default and all features,
+`tideway-macros`, feature-gate checks, the public API surface check, and the full `tideway-cli`
+suite), `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `cargo audit`,
+and `cargo semver-checks` against 0.9.0.
 
 ### Metrics Snapshot
 
@@ -69,7 +74,7 @@ Some fixes change behaviour a deployment may notice:
 
 - Breaking changes: none in the public API. Behaviour changes are listed above.
 - Deprecated or legacy paths touched: none.
-- Command surface rationale / roadmap issue: #28
+- Command surface rationale / roadmap issue: none; no commands changed. Release issue: #28
 - Upgrade steps: `cargo update -p tideway`, set a non-blank Stripe webhook secret, then run the
   app's tests. See `docs/upgrading.md#090-to-091-behavior-changes`.
 - `docs/upgrading.md` updated for downstream changes: yes.
