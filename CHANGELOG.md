@@ -9,14 +9,105 @@ Release owners: copy a short DX gate summary into the release notes and use `doc
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-21
+
+Tideway 0.9.1 ships the fixes from the November 2026 security review. It removes and changes no
+public API (`cargo semver-checks` against 0.9.0 finds no breaking changes), so `cargo update -p
+tideway` picks it up in `^0.9` apps. Some fixes change behaviour a deployment may notice, listed
+under Changed; see `docs/upgrading.md#090-to-091-behavior-changes`.
+
+### Security
+
+- A blank Stripe webhook secret no longer verifies webhooks. An empty secret is an empty HMAC
+  key, so anyone could sign a matching webhook. `WebhookHandler::verify_signature` ignores blank
+  secrets, including ones added with `with_additional_secret`, and fails when none are left;
+  `WebhookHandler::with_secrets` rejects a blank secret. `HmacSha256Verifier` rejects every
+  signature when its secret is blank.
+- Raised the minimum `lettre` to 0.11.26 (RUSTSEC-2026-0560 to RUSTSEC-2026-0565 and
+  RUSTSEC-2026-0665 to RUSTSEC-2026-0669), `serde_json` to 1.0.157 (RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650, RUSTSEC-2026-0659), `url` to 2.5.9 (RUSTSEC-2026-0592) and `cookie` to 0.18.3
+  (RUSTSEC-2026-0594). `quinn-udp` 0.5.16 (RUSTSEC-2026-0538) is only a `Cargo.lock` update, so
+  apps pick it up with `cargo update -p quinn-udp`.
+- Login for an unknown account now hashes the submitted password, so its timing matches a real
+  check. Passwords longer than 1024 bytes get "Invalid credentials" before the user lookup.
+- JWT verifiers and `TokenRefreshFlow` check the `nbf` (not before) claim, which `jsonwebtoken`
+  10 ignores by default. Tokens without `nbf` are unaffected; the 60-second leeway applies.
+- `TokenRefreshFlow::revoke` rejects access tokens. An access token whose custom claims included
+  `family` and `generation` could revoke a refresh-token family.
+- Trusted-device fingerprint validation requires every stored component to be present in the
+  request and truncates incoming values like stored ones before comparing.
+- A JWKS refresh that returns no usable signing keys keeps the cached keys. Keys without a `kid`
+  and non-signature keys are skipped.
+- `X-Forwarded-For` is resolved right to left, so a junk entry from the client cannot make the
+  client IP resolve to the proxy's address.
+- Impersonation `validate_session` ends the session when the target opts out, or becomes an
+  admin while admin impersonation is disabled.
+- `UploadPolicy` requires exactly one valid media type. A declared type such as
+  `text/plain, text/html` passed the active-content blocklist, and browsers render it as HTML.
+- Organization and membership update closures can no longer change an organization's ID or
+  owner, or a membership's organization or user.
+- Registration rejects emails with whitespace or control characters and enforces RFC 5321
+  lengths.
+- Invitations check the per-actor rate limit before the organization limit, so a throttled admin
+  no longer uses up the organization's quota. `invite` normalises the email before the duplicate
+  check, and `delete_expired` also removes expired invitations stuck in "processing".
+- API keys accept at most 64 scopes; larger lists tied up the CPU in deduplication.
+- `CORS_ENABLED=0` and `METRICS_ENABLED=0` no longer turn the feature on. `JobsConfig` and
+  `CacheConfig` redact Redis URLs in debug output.
+- The dev request dumper redacts sensitive query values, such as WebSocket tokens.
+- Malformed input no longer panics: the webhook hex decoder, lockout IP truncation, billing ID
+  errors and invoice ID sanitizing slice on character boundaries, the Stripe webhook timestamp
+  check uses `abs_diff`, and the Redis job retry backoff is capped.
+
 ### Changed
 
 - `ws` routes now accept incoming WebSocket messages up to 1 MiB and frames up to 256 KiB,
   down from tungstenite's 64 MiB and 16 MiB. Larger input closes the connection. Apps that need
   larger messages can raise the limits with `ConnectionManager::with_message_limits`.
+- `ValidatedJson` returns 413 for an oversized body and 415 for a missing JSON content type,
+  instead of 400. Added `TidewayError::PayloadTooLarge` and `TidewayError::UnsupportedMediaType`
+  (the enum is `#[non_exhaustive]`).
+- JSON errors from `ValidatedJson` and `From<serde_json::Error>` still return 400, with a generic
+  message. Serde's detail, which names fields and types, goes to debug logs.
+- `SecurityConfig::validate` rejects a Content-Security-Policy or Permissions-Policy that is not a
+  valid header value, and `ConfigBuilder::build` calls it. Previously the header was dropped
+  silently.
+- `SubscriptionManager::reconcile` reports `NotFoundInStripe` only for a Stripe 404. Timeouts,
+  rate limits and outages are returned as errors instead of looking like a deleted subscription.
+- `SeatManager` seat changes require an active subscription.
+- `SessionLimitConfig { max_sessions: 0, .. }` rejects new sessions, as documented.
+- A refund amount of zero or less returns a bad request instead of refunding 1 cent.
+  `CreateRefundRequest::with_amount` no longer clamps or panics; `RefundManager::refund` and
+  `SecureRefundManager::refund` validate the amount.
+- `ConnectionManager` rejects a duplicate WebSocket connection ID with a conflict error. It used
+  to leak a slot and drop the first connection's close signal.
+- OpenAPI environment configuration also reads `TIDEWAY_`-prefixed names, which win over the
+  unprefixed ones, accepts `yes`/`no`, `on`/`off` and `1`/`0` booleans, and now reads the
+  documented `OPENAPI_SWAGGER_UI_PATH` and `OPENAPI_SPEC_PATH` (values must start with `/`).
 
 ### Fixed
 
+- Subscription cancel, resume and pause re-read the subscription and save it with a version
+  check after the Stripe call, so a seat change or webhook update saved during the call is kept.
+- Subscription webhooks no longer store an add-on item as the base item, which made a later plan
+  change update the add-on's price.
+- `LiveStripeClient` pause and resume lookups go through the timeout, retry and circuit breaker
+  wrapper. A half-open circuit breaker lets one caller test Stripe while the others fail fast, and
+  uses a monotonic clock.
+- The job queue scheduler could miss a wake-up and wait forever on shutdown; it is now also
+  aborted on timeout.
+- WebSocket pongs no longer wait on the connection lock.
+- `QueryParams::get` and `get_many` decode values once. Scalars never matched, and encoded `&` or
+  `=` split values.
+- `validate_duration` rejects non-digits before the unit suffix.
+- `StoredPlan::formatted_price` formats zero-decimal currencies correctly (JPY 1000 was
+  `jpy10.00`) and uses integer arithmetic.
+- Negative or out-of-range plan limits are skipped instead of wrapping. Usage totals saturate
+  instead of overflowing, and refresh-token rotation rejects an overflowing generation.
+- `App::with_context` keeps the metrics collector.
+- `RequireAdmin` caches the loaded user for later extractors.
+- The in-memory OAuth state store no longer scans every entry per request once full, and a
+  password change runs Argon2 once instead of twice.
 - `UploadPolicy::finalize` reads the upload with the new `FileStorage::get_bounded`, so an
   object replaced with a larger body after `confirm` is rejected once `max_bytes` is passed
   instead of being read into memory. Custom `FileStorage` backends should override
@@ -25,13 +116,31 @@ Release owners: copy a short DX gate summary into the release notes and use `doc
   the cache without bound.
 - `CachedInvoiceManager` evicts upcoming-invoice entries as well as invoice lists when it is
   over its entry limit.
-- A blank Stripe webhook secret no longer verifies webhooks. An empty secret is an empty HMAC
-  key, so anyone could sign a matching webhook. `WebhookHandler::verify_signature` ignores blank
-  secrets, including ones added with `with_additional_secret`, and fails when none are left;
-  `WebhookHandler::with_secrets` rejects a blank secret. `HmacSha256Verifier` rejects every
-  signature when its secret is blank.
 
-## [tideway-cli 0.9.1] - 2026-10-24
+## [tideway-cli 0.9.1] - 2026-12-21
+
+Tideway CLI 0.9.1 was prepared on 2026-10-24 but not published; it ships with Tideway 0.9.1 and
+scaffolds new apps against it. Template changes only affect newly generated code; existing apps
+own their files.
+
+### Security
+
+- Generated React and Vue frontends share one in-flight token refresh. Concurrent 401s each
+  refreshed with the same token, which the server's reuse detection treats as theft, so the
+  session was revoked and the user logged out. Vue no longer refreshes on `/auth/*` 401s, where a
+  wrong password showed "Session expired".
+- The generated organization `update_member_role` route accepts only `member` or `admin`. An
+  owner could make another member "owner" without updating `owner_id`, after which that member
+  could not be demoted or removed. Impersonation tokens can no longer change roles or remove
+  members.
+- The inline auth fallback (apps without `src/auth/actor.rs`) compares `session_version` when the
+  user entity has the column and rejects impersonation tokens. `tideway resource` warns when it
+  generates the fallback.
+- The generated Vue admin keeps the admin's original tokens in `sessionStorage` instead of
+  `localStorage` while impersonating. Logout clears them and revokes the admin's refresh token,
+  and ending impersonation from another tab or a new session signs the admin out.
+- `admin_update_plan` calls `validate_plan`, as create and import do.
+- `dev`, `migrate` and `doctor` no longer print `DATABASE_URL` credentials in validation errors.
 
 ### Fixed
 
@@ -47,6 +156,17 @@ Release owners: copy a short DX gate summary into the release notes and use `doc
   copy the `has_column` helper from the new templates.
 - `tideway doctor` only requires `STRIPE_PRICE_ID` when the app's code reads it, and
   `doctor --fix` no longer adds it to `.env.example` otherwise. Tideway itself does not read it.
+- Generated paginated queries `ORDER BY` the primary key, so pages no longer repeat or skip rows.
+- The generated admin organization list counts members with one `GROUP BY` query and reports 0
+  for empty organizations instead of leaving them out.
+- `tideway resource --wire` no longer panics when the file's last line has no trailing newline.
+- `tideway doctor`'s OpenAPI coverage warning names the missing routes and suggests the
+  `tideway resource --wire` command. It had the two swapped, listing the command as the missing
+  routes and the routes as the command to run.
+- The `Toaster` import is added to `App.vue` for every `<script setup>` form.
+- `tideway dev` watches the project root non-recursively and each top-level directory except
+  `target`, `.git` and `node_modules` recursively, so large build or dependency trees no longer
+  exhaust inotify watches on Linux. Directories created after startup are not watched.
 
 ## [0.9.0] - 2026-10-23
 

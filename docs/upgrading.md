@@ -88,6 +88,39 @@ Upgrade doctor checks inspect `Cargo.toml`, application source, and migration so
 connect to or verify a deployed database, so migration status and constraints must still be checked
 through the application's normal migration and deployment workflow.
 
+## 0.9.0 to 0.9.1: behavior changes
+
+Tideway 0.9.1 is a drop-in update for `^0.9` applications: `cargo update -p tideway` picks it up
+and no code needs to change to compile. Coming from 0.8.x, set `tideway = "0.9.1"` and follow the
+0.8.x to 0.9.0 sections below first. The security fixes in 0.9.1 change some behavior; check the
+ones your application uses:
+
+- A blank webhook secret no longer verifies anything. For Stripe, `WebhookHandler::with_secrets`
+  returns an error for a blank secret, and an app whose only secret is blank rejects every
+  webhook, so make sure `STRIPE_WEBHOOK_SECRET` (or the variable your app reads) is set. A
+  `webhooks::HmacSha256Verifier` with a blank secret rejects every signature and logs a warning,
+  so check the secrets of other signed webhooks too.
+- `ValidatedJson` returns 413 for an oversized body and 415 without a JSON `Content-Type`,
+  instead of 400. JSON error messages no longer name fields or types. Update clients or tests
+  that assert on those statuses or messages.
+- Tokens with an `nbf` claim in the future (beyond 60 seconds of leeway) are rejected.
+- `ConfigBuilder::build` fails when the Content-Security-Policy or Permissions-Policy is not a
+  valid header value. Previously the header was dropped silently.
+- `ws` routes close connections whose messages exceed 1 MiB or frames exceed 256 KiB. Raise the
+  limits with `ConnectionManager::with_message_limits` if clients send more.
+- `SubscriptionManager::reconcile` returns transient Stripe errors instead of
+  `NotFoundInStripe`; only a Stripe 404 means the subscription is gone.
+- `SeatManager` seat changes need an active subscription, a refund amount of zero or less is a
+  bad request, and `SessionLimitConfig` with `max_sessions: 0` rejects new sessions.
+- `CORS_ENABLED=0` and `METRICS_ENABLED=0` disable the feature. OpenAPI settings also read
+  `TIDEWAY_`-prefixed variables, which win over unprefixed ones, and now honor
+  `OPENAPI_SWAGGER_UI_PATH` and `OPENAPI_SPEC_PATH`.
+- Login rejects passwords longer than 1024 bytes with "Invalid credentials".
+
+CLI 0.9.1 template fixes apply only to newly generated code. Existing apps can compare their
+generated frontend token refresh, organization role route, and Vue admin impersonation code with
+the new templates; see `CHANGELOG.md` `[tideway-cli 0.9.1]`.
+
 ## 0.8.x to 0.9.0: breaking changes
 
 > **Breaking changes for apps on `^0.8`.** Tideway 0.9.0 is not a drop-in update. Applications

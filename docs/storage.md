@@ -14,8 +14,8 @@ API.
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.0", features = ["storage"] }      # local + in-memory
-# tideway = { version = "0.9.0", features = ["storage-s3"] } # adds S3 and R2
+tideway = { version = "0.9.1", features = ["storage"] }      # local + in-memory
+# tideway = { version = "0.9.1", features = ["storage-s3"] } # adds S3 and R2
 ```
 
 ## Configure a backend

@@ -10,7 +10,7 @@ Enable the `otel` feature:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.0", features = ["otel"] }
+tideway = { version = "0.9.1", features = ["otel"] }
 ```
 
 Apps generated with the `api`, `saas`, and `worker` presets already enable it. Your app needs no
@@ -76,7 +76,7 @@ Enable the `sentry` feature and set the project DSN:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.0", features = ["otel", "sentry"] }
+tideway = { version = "0.9.1", features = ["otel", "sentry"] }
 ```
 
 ```bash
