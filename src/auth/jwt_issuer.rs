@@ -332,10 +332,16 @@ pub struct JwtIssuer {
 impl JwtIssuer {
     /// Create a new JWT issuer with the given configuration.
     pub fn new(config: JwtIssuerConfig) -> Result<Self> {
+        crate::auth::jwt::ensure_jwt_crypto_provider();
         let encoding_key = match &config.secret {
             SecretKey::Symmetric(secret) => EncodingKey::from_secret(secret),
-            SecretKey::Rsa { private_pem } => EncodingKey::from_rsa_pem(private_pem)
-                .map_err(|e| TidewayError::Internal(format!("Invalid RSA private key: {}", e)))?,
+            SecretKey::Rsa { private_pem } => {
+                let key = EncodingKey::from_rsa_pem(private_pem).map_err(|e| {
+                    TidewayError::Internal(format!("Invalid RSA private key: {}", e))
+                })?;
+                crate::auth::jwt::validate_rsa_encoding_key_bits(&key)?;
+                key
+            }
         };
 
         Ok(Self {

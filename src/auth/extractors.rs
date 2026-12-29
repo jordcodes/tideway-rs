@@ -2,7 +2,7 @@ use crate::app::AuthProviderExtension;
 use crate::auth::{provider::AuthProvider, token::TokenExtractor};
 use crate::error::TidewayError;
 use axum::{extract::FromRequestParts, http::request::Parts};
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 use base64::Engine;
 use std::future::Future;
 use std::sync::Arc;
@@ -23,18 +23,18 @@ fn resolve_provider<P: AuthProvider>(parts: &Parts) -> Result<P, TidewayError> {
     ))
 }
 
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 pub(crate) const TEST_USER_ID_HEADER: &str = "X-Test-User-Id";
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 pub(crate) const TEST_CLAIMS_HEADER: &str = "X-Test-Claims";
 
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 pub(crate) fn encode_test_claims_header<T: serde::Serialize>(claims: &T) -> String {
     let json = serde_json::to_vec(claims).expect("test claims should serialize");
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(json)
 }
 
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 fn decode_test_claims_header<P: AuthProvider>(
     parts: &Parts,
 ) -> Result<Option<P::Claims>, TidewayError> {
@@ -54,7 +54,7 @@ fn decode_test_claims_header<P: AuthProvider>(
     })
 }
 
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 pub(crate) async fn resolve_test_claims<P: AuthProvider>(
     parts: &Parts,
     provider: &P,
@@ -142,7 +142,7 @@ where
                 return Ok(AuthUser(user));
             }
 
-            #[cfg(feature = "test-auth-bypass")]
+            #[cfg(feature = "test-auth-bypass-core")]
             {
                 if let Some(claims) = resolve_test_claims(parts, &provider).await? {
                     let claims = Arc::new(claims);
@@ -222,7 +222,7 @@ where
                 return Ok(OptionalAuth(Some(user)));
             }
 
-            #[cfg(feature = "test-auth-bypass")]
+            #[cfg(feature = "test-auth-bypass-core")]
             {
                 if let Some(claims) = resolve_test_claims(parts, &provider).await? {
                     let claims = Arc::new(claims);
@@ -304,7 +304,7 @@ where
         Box::pin(async move {
             let provider = resolve_provider::<P>(parts)?;
 
-            #[cfg(feature = "test-auth-bypass")]
+            #[cfg(feature = "test-auth-bypass-core")]
             {
                 if let Some(claims) = resolve_test_claims(parts, &provider).await? {
                     return Ok(Claims(claims));
@@ -345,7 +345,7 @@ where
 
             let provider = resolve_provider::<P>(parts)?;
 
-            #[cfg(feature = "test-auth-bypass")]
+            #[cfg(feature = "test-auth-bypass-core")]
             {
                 if let Some(claims) = resolve_test_claims(parts, &provider).await? {
                     let claims = Arc::new(claims);
@@ -422,7 +422,7 @@ where
                 return Ok(RequireAdmin(user));
             }
 
-            #[cfg(feature = "test-auth-bypass")]
+            #[cfg(feature = "test-auth-bypass-core")]
             {
                 if let Some(claims) = resolve_test_claims(parts, &provider).await? {
                     let claims = Arc::new(claims);

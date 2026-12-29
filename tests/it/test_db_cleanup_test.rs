@@ -1,5 +1,5 @@
 //! Checks that per-test PostgreSQL databases are dropped instead of leaking on the server.
-#![cfg(feature = "database")]
+#![cfg(feature = "database-core")]
 
 use sea_orm::{ConnectionTrait, Database, DatabaseBackend, Statement};
 use tideway::testing::TestDb;

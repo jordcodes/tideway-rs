@@ -6,7 +6,7 @@
 
 mod manager;
 mod memory;
-#[cfg(feature = "credits-seaorm")]
+#[cfg(feature = "credits-seaorm-core")]
 mod sea_orm_store;
 mod storage;
 #[cfg(feature = "credits-stripe")]
@@ -15,7 +15,7 @@ mod types;
 
 pub use manager::CreditManager;
 pub use memory::MemoryCreditStore;
-#[cfg(feature = "credits-seaorm")]
+#[cfg(feature = "credits-seaorm-core")]
 pub use sea_orm_store::SeaOrmCreditStore;
 pub use storage::CreditStore;
 #[cfg(feature = "credits-stripe")]

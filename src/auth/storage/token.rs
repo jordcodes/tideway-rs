@@ -142,7 +142,7 @@ pub trait MfaTokenStore: Send + Sync {
 }
 
 /// Simple in-memory implementation for testing.
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub mod test {
     use super::*;
     use std::collections::HashMap;

@@ -231,7 +231,10 @@ fn print_local_urls(project_dir: &Path, env_map: &Option<BTreeMap<String, String
 
     if project_uses_tideway_feature(project_dir, "openapi")? {
         let openapi_enabled = env_flag(env_map, "OPENAPI_ENABLED", false);
-        if openapi_enabled && env_flag(env_map, "OPENAPI_SWAGGER_UI", false) {
+        if openapi_enabled
+            && project_uses_tideway_feature(project_dir, "openapi-swagger-ui")?
+            && env_flag(env_map, "OPENAPI_SWAGGER_UI", false)
+        {
             print_info(&format!("Swagger UI: {base_url}/swagger-ui"));
         }
         if openapi_enabled && env_flag(env_map, "OPENAPI_SERVE_SPEC", false) {
@@ -317,7 +320,13 @@ fn has_tideway_feature(doc: &DocumentMut, feature: &str) -> bool {
         .filter_map(|deps| deps.get("tideway"))
         .filter_map(|tideway| tideway.get("features"))
         .filter_map(|features| features.as_array())
-        .any(|arr| arr.iter().any(|value| value.as_str() == Some(feature)))
+        .any(|arr| {
+            arr.iter().any(|value| {
+                value
+                    .as_str()
+                    .is_some_and(|enabled| super::tideway_feature_satisfies(enabled, feature))
+            })
+        })
 }
 
 fn has_dependency(doc: &DocumentMut, dependency: &str) -> bool {

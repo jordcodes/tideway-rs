@@ -50,7 +50,7 @@ impl<C: UserCreator> RegistrationFlow<C> {
     /// An email that is already registered returns `BadRequest("Registration failed")` without
     /// hashing, so callers can tell it apart from a successful registration. Use
     /// [`Self::register_without_enumeration`] if that matters.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn register(&self, req: RegisterRequest) -> Result<C::User> {
         let email = self.validate(&req)?;
 
@@ -74,7 +74,7 @@ impl<C: UserCreator> RegistrationFlow<C> {
     /// [`UserCreator::notify_existing_account`] instead. Respond with the same "check your email"
     /// message either way, and do not log the user in from this response. Invalid emails and
     /// weak passwords still return errors, since they reveal nothing about other accounts.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn register_without_enumeration(&self, req: RegisterRequest) -> Result<()> {
         let email = self.validate(&req)?;
 
@@ -101,7 +101,7 @@ impl<C: UserCreator> RegistrationFlow<C> {
         self.create(&email, &req).await.map(|_| ())
     }
 
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     fn validate(&self, req: &RegisterRequest) -> Result<String> {
         let email = req.email.trim().to_lowercase();
 
@@ -130,7 +130,7 @@ impl<C: UserCreator> RegistrationFlow<C> {
         Ok(email)
     }
 
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     async fn create(&self, email: &str, req: &RegisterRequest) -> Result<C::User> {
         let hash = self.password_hasher.hash_async(&req.password).await?;
         let user = self
@@ -161,7 +161,7 @@ impl<C: UserCreator> RegistrationFlow<C> {
         Ok(user)
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub async fn register(&self, _req: RegisterRequest) -> Result<C::User> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
@@ -245,7 +245,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     #[tokio::test]
     async fn register_without_enumeration_answers_existing_and_new_emails_alike() {
         use crate::auth::password::PasswordConfig;

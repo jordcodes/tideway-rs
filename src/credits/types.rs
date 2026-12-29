@@ -13,7 +13,7 @@ pub enum CreditSource {
 }
 
 impl CreditSource {
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Allowance => "allowance",
@@ -22,7 +22,7 @@ impl CreditSource {
         }
     }
 
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "allowance" => Some(Self::Allowance),
@@ -46,7 +46,7 @@ pub enum ConsumptionOrder {
 }
 
 impl ConsumptionOrder {
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::AllowanceFirst => "allowance_first",
@@ -54,7 +54,7 @@ impl ConsumptionOrder {
         }
     }
 
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "allowance_first" => Some(Self::AllowanceFirst),
@@ -188,7 +188,7 @@ pub enum ReservationStatus {
 }
 
 impl ReservationStatus {
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Reserved => "reserved",
@@ -197,7 +197,7 @@ impl ReservationStatus {
         }
     }
 
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "reserved" => Some(Self::Reserved),
@@ -266,7 +266,7 @@ pub enum CreditTransactionKind {
 }
 
 impl CreditTransactionKind {
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Grant => "grant",
@@ -277,7 +277,7 @@ impl CreditTransactionKind {
         }
     }
 
-    #[cfg(feature = "credits-seaorm")]
+    #[cfg(feature = "credits-seaorm-core")]
     pub(crate) fn parse(value: &str) -> Option<Self> {
         match value {
             "grant" => Some(Self::Grant),

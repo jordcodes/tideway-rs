@@ -50,7 +50,7 @@ thiserror = "2.0"
 anyhow = "1.0"
 
 # Auth
-jsonwebtoken = { version = "10", features = ["aws_lc_rs"], optional = true }
+jsonwebtoken = { version = "10.3", optional = true }
 reqwest = { version = "0.12", features = ["json", "rustls-tls", "stream"], default-features = false }
 base64 = "0.22"
 async-trait = "0.1"
@@ -67,11 +67,11 @@ serde_urlencoded = "0.7"
 validator = { version = "0.20", features = ["derive"], optional = true }
 
 # Database (optional)
-sea-orm = { version = "1.1", features = ["sqlx-postgres", "sqlx-sqlite", "runtime-tokio-rustls", "macros"], optional = true }
-sea-orm-migration = { version = "1.1", optional = true }
+sea-orm = { version = "1.1", features = ["runtime-tokio-rustls", "macros"], optional = true }
+sea-orm-migration = { version = "1.1", default-features = false, optional = true }
 chrono = { version = "0.4", features = ["serde"], optional = true }
 cron = { version = "0.17", optional = true }
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "sqlite"], optional = true }
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls"], optional = true }
 testcontainers-modules = { version = "0.13", optional = true, default-features = false, features = ["postgres"] }
 
 # OpenAPI (optional)
@@ -148,12 +148,23 @@ feature-gate-errors = []
 feature-gate-warnings = []
 # Proc macros for handler definitions with OpenAPI integration
 macros = ["tideway-macros", "openapi"]
-# Database support with SeaORM
-database = ["sea-orm", "sea-orm-migration", "chrono", "dep:libc"]
+# Core SeaORM database support without selecting a SQL driver; pair with `database-postgres`
+# and/or `database-sqlite` (or enable `database` for both)
+database-core = ["sea-orm", "sea-orm-migration", "chrono", "dep:libc"]
+# Database support with SeaORM (PostgreSQL driver only; omits bundled SQLite / libsqlite3-sys)
+database-postgres = ["database-core", "sea-orm/sqlx-postgres", "sea-orm-migration/sqlx-postgres", "sqlx?/postgres"]
+# Database support with SeaORM (SQLite driver only)
+database-sqlite = ["database-core", "sea-orm/sqlx-sqlite", "sea-orm-migration/sqlx-sqlite", "sqlx?/sqlite"]
+# Database support with SeaORM (both PostgreSQL and SQLite drivers; included in default)
+database = ["database-postgres", "database-sqlite"]
 # SQLx database support (experimental placeholder; not yet implemented)
 database-sqlx = ["database", "sqlx"]
-# OpenAPI/Swagger documentation
-openapi = ["utoipa", "utoipa-axum", "utoipa-swagger-ui"]
+# OpenAPI spec generation without embedded Swagger UI assets
+openapi-core = ["utoipa", "utoipa-axum"]
+# Embedded Swagger UI assets for OpenAPI
+openapi-swagger-ui = ["openapi-core", "utoipa-swagger-ui"]
+# OpenAPI/Swagger documentation (includes embedded Swagger UI; included in default)
+openapi = ["openapi-swagger-ui"]
 # Request validation with validator crate
 validation = ["validator"]
 # Prometheus metrics collection
@@ -180,47 +191,72 @@ email = ["lettre"]
 storage = ["dep:object_store"]
 # S3-compatible storage backends (AWS S3, Cloudflare R2, MinIO)
 storage-s3 = ["storage", "object_store/aws"]
-# Testing helper to bypass auth (for tests only)
-test-auth-bypass = ["auth"]
-# Password hashing with Argon2
-auth = ["argon2", "dep:jsonwebtoken", "dep:rand"]
-# MFA support (TOTP + backup codes)
-auth-mfa = ["auth", "totp-rs", "aes-gcm"]
-# SeaORM-backed API key storage
-api-keys-seaorm = ["auth", "database"]
-# OAuth 2.0 / OpenID Connect social login (Google, GitHub, generic OIDC)
-auth-oauth = ["auth", "aes-gcm"]
+# JWT crypto backend using aws-lc-rs (weak dependency feature; active only when auth/jsonwebtoken is enabled)
+jwt-aws-lc-rs = ["jsonwebtoken?/aws_lc_rs"]
+# Pure-Rust JWT crypto backend using RustCrypto (avoids compiling aws-lc-sys)
+jwt-rust-crypto = ["jsonwebtoken?/rust_crypto"]
+# Core authentication without selecting a JWT crypto backend; pair with `jwt-rust-crypto`,
+# `jwt-aws-lc-rs`, or a custom `jsonwebtoken::crypto::CryptoProvider::install_default()`
+auth-core = ["argon2", "dep:jsonwebtoken", "dep:rand"]
+# Backend-neutral auth sub-features (pair with `jwt-rust-crypto` or `jwt-aws-lc-rs`)
+test-auth-bypass-core = ["auth-core"]
+auth-mfa-core = ["auth-core", "totp-rs", "aes-gcm"]
+auth-oauth-core = ["auth-core", "aes-gcm"]
+# Testing helper to bypass auth (for tests only; includes default `auth` JWT backend)
+test-auth-bypass = ["auth", "test-auth-bypass-core"]
+# Password hashing with Argon2 and JWT support (defaults to aws-lc-rs for backwards compatibility)
+auth = ["auth-core", "jwt-aws-lc-rs"]
+# MFA support (TOTP + backup codes; includes default `auth` JWT backend)
+auth-mfa = ["auth", "auth-mfa-core"]
+# Driver- and JWT-backend-neutral SeaORM API key storage (pair with `database-*` and `jwt-*`)
+api-keys-seaorm-core = ["auth-core", "database-core"]
+# SeaORM-backed API key storage (includes default `auth` and `database`)
+api-keys-seaorm = ["auth", "database", "api-keys-seaorm-core"]
+# OAuth 2.0 / OpenID Connect social login (Google, GitHub, generic OIDC; includes default `auth` JWT backend)
+auth-oauth = ["auth", "auth-oauth-core"]
 # Password breach checking via HaveIBeenPwned
 auth-breach = ["sha1"]
 # Stripe-based billing
 billing = ["hex", "secrecy", "async-stripe"]
-# SeaORM-backed billing storage
-billing-seaorm = ["billing", "database"]
+# Driver-neutral SeaORM billing storage (pair with `database-postgres` and/or `database-sqlite`)
+billing-seaorm-core = ["billing", "database-core"]
+# SeaORM-backed billing storage (includes default `database`)
+billing-seaorm = ["billing", "database", "billing-seaorm-core"]
 # Provider-neutral allowances and prepaid credits
 credits = []
-# SeaORM-backed credit ledger
-credits-seaorm = ["credits", "database"]
+# Driver-neutral SeaORM credit ledger (pair with `database-postgres` and/or `database-sqlite`)
+credits-seaorm-core = ["credits", "database-core"]
+# SeaORM-backed credit ledger (includes default `database`)
+credits-seaorm = ["credits", "database", "credits-seaorm-core"]
 # Stripe Checkout top-ups and webhook fulfilment
 credits-stripe = ["credits", "billing"]
 # Testing helper for billing (in-memory store)
 test-billing = []
-# Organizations module
-organizations = ["auth", "dep:rand"]
+# Backend-neutral organizations module (pair with `jwt-rust-crypto` or `jwt-aws-lc-rs`)
+organizations-core = ["auth-core", "dep:rand"]
+# Organizations module (includes default `auth` JWT backend)
+organizations = ["auth", "organizations-core"]
 # Admin module (traits and types for platform administration)
 admin = ["chrono"]
 test-containers = ["dep:testcontainers-modules"]
-# Organizations with SeaORM database storage
-organizations-seaorm = ["organizations", "database"]
-# Organizations with billing integration
-organizations-billing = ["organizations", "billing"]
-# Testing helper for organizations (in-memory store)
-test-organizations = ["organizations"]
+# Driver- and JWT-backend-neutral organizations SeaORM storage
+organizations-seaorm-core = ["organizations-core", "database-core"]
+# Organizations with SeaORM database storage (includes default `organizations` and `database`)
+organizations-seaorm = ["organizations", "database", "organizations-seaorm-core"]
+# Backend-neutral organizations billing integration
+organizations-billing-core = ["organizations-core", "billing"]
+# Organizations with billing integration (includes default `organizations`)
+organizations-billing = ["organizations", "billing", "organizations-billing-core"]
+# Backend-neutral testing helper for organizations (in-memory store)
+test-organizations-core = ["organizations-core"]
+# Testing helper for organizations (in-memory store; includes default `organizations`)
+test-organizations = ["organizations", "test-organizations-core"]
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
 rsa = "0.9"
 # Lets tests run generated migrations, which use schema introspection, against SQLite and PostgreSQL.
-sea-orm-migration = { version = "1.1", features = ["sqlx-sqlite", "sqlx-postgres"] }
+sea-orm-migration = { version = "1.1", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres"] }
 
 [[bench]]
 name = "overhead"
@@ -236,6 +272,10 @@ required-features = ["auth", "jobs", "websocket"]
 [[test]]
 name = "it"
 path = "tests/it/main.rs"
+
+[[example]]
+name = "api_macro_example"
+required-features = ["macros"]
 
 [[example]]
 name = "email_example"

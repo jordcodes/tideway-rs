@@ -260,7 +260,7 @@ pub fn analyze_project_with_upgrade(
 
     for module in &detected {
         let feature = module_to_feature(module);
-        if !tideway_features.contains(feature) {
+        if !tideway_features_enable(&tideway_features, feature) {
             report.push_warning(format!(
                 "Detected {} module but Tideway feature '{}' is not enabled in Cargo.toml",
                 module, feature
@@ -294,10 +294,13 @@ pub fn analyze_project_with_upgrade(
     let project_name = project_name_from_cargo(&cargo_toml, project_dir);
     let database_backend = infer_database_backend(&cargo_toml);
 
-    let needs_database = tideway_features.contains("database") || detected.contains("database");
-    let needs_auth = tideway_features.contains("auth") || detected.contains("auth");
-    let needs_mfa = tideway_features.contains("auth-mfa");
-    let needs_billing = tideway_features.contains("billing") || detected.contains("billing");
+    let needs_database =
+        tideway_features_enable(&tideway_features, "database") || detected.contains("database");
+    let needs_auth =
+        tideway_features_enable(&tideway_features, "auth") || detected.contains("auth");
+    let needs_mfa = tideway_features_enable(&tideway_features, "auth-mfa");
+    let needs_billing =
+        tideway_features_enable(&tideway_features, "billing") || detected.contains("billing");
     // STRIPE_PRICE_ID is read by the scaffolded config, not by Tideway, so apps that renamed or
     // replaced it should not be told to set it.
     let needs_stripe_price_id = needs_billing
@@ -411,7 +414,7 @@ pub fn analyze_project_with_upgrade(
         );
     }
 
-    if tideway_features.contains("openapi") {
+    if tideway_features_enable(&tideway_features, "openapi") {
         check_openapi_setup(&src_dir, main_contents.as_deref(), &mut report);
         check_openapi_doc_coverage(&src_dir, &mut report);
     }
@@ -503,7 +506,7 @@ fn check_upgrade_readiness(
     }
 
     let src_dir = project_dir.join("src");
-    if tideway_features.contains("billing-seaorm")
+    if tideway_features_enable(tideway_features, "billing-seaorm")
         || any_rs_file_contains(&src_dir, "SeaOrmBillingStore")
     {
         if billing_customer_schema_ready(project_dir) {
@@ -545,7 +548,7 @@ fn check_upgrade_readiness(
         }
     }
 
-    if tideway_features.contains("credits-seaorm")
+    if tideway_features_enable(tideway_features, "credits-seaorm")
         || any_rs_file_contains(&src_dir, "SeaOrmCreditStore")
     {
         if credit_revocation_schema_ready(project_dir) {
@@ -563,7 +566,7 @@ fn check_upgrade_readiness(
         }
     }
 
-    if tideway_features.contains("api-keys-seaorm")
+    if tideway_features_enable(tideway_features, "api-keys-seaorm")
         || any_rs_file_contains(&src_dir, "SeaOrmApiKeyStore")
     {
         if api_keys_schema_ready(project_dir) {
@@ -707,13 +710,14 @@ fn check_upgrade_readiness(
     }
 }
 
+fn tideway_features_enable(features: &BTreeSet<String>, canonical: &str) -> bool {
+    features
+        .iter()
+        .any(|feature| super::tideway_feature_satisfies(feature, canonical))
+}
+
 fn tideway_features_enable_billing(features: &BTreeSet<String>) -> bool {
-    features.iter().any(|feature| {
-        matches!(
-            feature.as_str(),
-            "billing" | "billing-seaorm" | "organizations-billing"
-        )
-    })
+    tideway_features_enable(features, "billing")
 }
 
 fn custom_billing_store_missing_claim_methods(src_dir: &Path) -> Vec<&'static str> {
@@ -950,7 +954,7 @@ fn check_auth_capabilities(
         );
     }
 
-    if tideway_features.contains("auth-mfa")
+    if tideway_features_enable(tideway_features, "auth-mfa")
         && store.contains("async fn has_mfa_enabled")
         && store.contains("Ok(false)")
     {
@@ -1323,6 +1327,8 @@ fn apply_env_fixes(
 fn infer_database_backend(cargo_toml: &toml::Value) -> &'static str {
     if dependency_has_feature(cargo_toml, "sea-orm", "sqlx-sqlite")
         || dependency_has_feature(cargo_toml, "sea-orm-migration", "sqlx-sqlite")
+        || (dependency_has_feature(cargo_toml, "tideway", "database-sqlite")
+            && !dependency_has_feature(cargo_toml, "tideway", "database-postgres"))
     {
         "sqlite"
     } else {

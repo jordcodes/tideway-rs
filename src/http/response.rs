@@ -7,7 +7,7 @@ use serde::Serialize;
 
 /// Standard JSON response wrapper
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct ApiResponse<T: Serialize> {
     pub success: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -88,7 +88,7 @@ impl<T: Serialize> ApiResponse<T> {
 
 /// Paginated data wrapper
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct PaginatedData<T: Serialize> {
     pub items: T,
     pub pagination: PaginationMeta,
@@ -96,7 +96,7 @@ pub struct PaginatedData<T: Serialize> {
 
 /// Pagination metadata
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct PaginationMeta {
     pub total: u64,
     pub page: u32,
@@ -106,7 +106,7 @@ pub struct PaginationMeta {
 
 /// 201 Created response
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct CreatedResponse<T: Serialize> {
     pub data: T,
     pub location: String,
@@ -149,7 +149,7 @@ impl IntoResponse for NoContentResponse {
 /// }
 /// ```
 #[derive(Debug, Serialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct MessageResponse {
     pub success: bool,
     pub message: String,

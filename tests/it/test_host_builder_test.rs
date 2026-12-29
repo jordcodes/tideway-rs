@@ -87,7 +87,7 @@ async fn test_host_builder_applies_hooks() {
     assert_eq!(*seen_status.lock().unwrap(), Some(StatusCode::OK));
 }
 
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 mod auth_context_override {
     use super::*;
     use async_trait::async_trait;

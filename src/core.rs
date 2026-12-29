@@ -12,13 +12,13 @@ use crate::{
     timeout::build_timeout_layer,
 };
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 use crate::error::TidewayError;
 use axum::{
     Router,
     extract::{DefaultBodyLimit, connect_info::IntoMakeServiceWithConnectInfo},
 };
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 use sea_orm_migration::MigratorTrait;
 use tokio::signal;
 use tower_http::request_id::{PropagateRequestIdLayer, SetRequestIdLayer};
@@ -222,7 +222,7 @@ impl App {
     ///     .run_migrations::<Migrator>().await?
     ///     .serve().await?;
     /// ```
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub async fn run_migrations<M: MigratorTrait>(self) -> Result<Self, TidewayError> {
         if should_auto_migrate() {
             if self.context.database_opt().is_some() {
@@ -249,7 +249,7 @@ impl App {
     ///     .run_migrations_now::<Migrator>().await?
     ///     .serve().await?;
     /// ```
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub async fn run_migrations_now<M: MigratorTrait>(self) -> Result<Self, TidewayError> {
         if self.context.database_opt().is_none() {
             return Err(TidewayError::internal(
@@ -381,7 +381,7 @@ impl App {
         // body limit, auth bridge, handler. Response processing unwinds this order.
         // Request ID generation/propagation wraps even CORS and global layers in
         // apply_global_layers_with_config, before any logging or early responses.
-        #[cfg(feature = "auth")]
+        #[cfg(feature = "auth-core")]
         {
             // Auth provider bridge - make AppContext auth provider available to extractors.
             if let Some(auth_provider) = self.context.auth_provider_extension() {
@@ -719,14 +719,14 @@ fn apply_global_layers(mut router: Router, layers: &[GlobalLayer]) -> Router {
     router
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 fn should_auto_migrate() -> bool {
     std::env::var("DATABASE_AUTO_MIGRATE")
         .map(|v| v.parse::<bool>().unwrap_or(false))
         .unwrap_or(false)
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 async fn run_migrations_with_context<M: MigratorTrait>(
     context: &AppContext,
 ) -> Result<(), TidewayError> {

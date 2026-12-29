@@ -23,7 +23,7 @@ use std::time::{Duration, SystemTime};
 use super::rate_limit::{LoginRateLimiter, OptionalRateLimiter, WithRateLimiter};
 use super::types::{LoginRequest, LoginResponse, MfaVerifyRequest};
 
-#[cfg(feature = "auth-mfa")]
+#[cfg(feature = "auth-mfa-core")]
 use crate::auth::mfa::{BackupCodeGenerator, TotpConfig, TotpManager};
 
 /// Longest password accepted at login, in bytes.
@@ -43,7 +43,7 @@ pub struct LoginFlowConfig {
     pub require_verification: bool,
     /// Password hasher config.
     pub password_config: PasswordConfig,
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     /// TOTP config.
     pub totp_config: TotpConfig,
 }
@@ -55,7 +55,7 @@ impl Default for LoginFlowConfig {
             mfa_token_ttl: Duration::from_secs(300), // 5 minutes
             require_verification: true,
             password_config: PasswordConfig::default(),
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_config: TotpConfig::default(),
         }
     }
@@ -66,7 +66,7 @@ impl LoginFlowConfig {
     pub fn new(app_name: impl Into<String>) -> Self {
         let app_name = app_name.into();
         Self {
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_config: TotpConfig::new(&app_name),
             app_name,
             ..Default::default()
@@ -123,7 +123,7 @@ where
     refresh_store: R,
     rate_limiter: L,
     password_hasher: PasswordHasher,
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     totp_manager: TotpManager,
     config: LoginFlowConfig,
 }
@@ -166,7 +166,7 @@ where
         Self {
             user_store,
             password_hasher: PasswordHasher::new(config.password_config.clone()),
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_manager: TotpManager::new(config.totp_config.clone()),
             mfa_store,
             token_issuer,
@@ -197,7 +197,7 @@ where
             refresh_store: WithRefreshStore(refresh_store),
             rate_limiter: self.rate_limiter,
             password_hasher: self.password_hasher,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_manager: self.totp_manager,
             config: self.config,
         }
@@ -237,7 +237,7 @@ where
             refresh_store: self.refresh_store,
             rate_limiter: WithRateLimiter(rate_limiter),
             password_hasher: self.password_hasher,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_manager: self.totp_manager,
             config: self.config,
         }
@@ -256,7 +256,7 @@ where
     ///
     /// If a rate limiter is configured, attempts are limited per normalized email address.
     /// Prefer [`Self::login_with_ip`] so attempts are also limited per client IP.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn login(&self, req: LoginRequest) -> Result<LoginResponse> {
         self.login_with_ip(req, None).await
     }
@@ -282,7 +282,7 @@ where
     ///     Ok(Json(response))
     /// }
     /// ```
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn login_with_ip(
         &self,
         req: LoginRequest,
@@ -391,7 +391,7 @@ where
         let mfa_enabled = self.user_store.has_mfa_enabled(&user).await?;
 
         if mfa_enabled {
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             {
                 // If MFA code provided, verify it
                 if let Some(code) = req.mfa_code {
@@ -416,7 +416,7 @@ where
                 ));
             }
 
-            #[cfg(not(feature = "auth-mfa"))]
+            #[cfg(not(feature = "auth-mfa-core"))]
             {
                 return Ok(LoginResponse::error("MFA enabled but not supported"));
             }
@@ -427,7 +427,7 @@ where
     }
 
     /// Primary login endpoint stub when auth feature is disabled.
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub async fn login(&self, _req: LoginRequest) -> Result<LoginResponse> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
@@ -464,19 +464,19 @@ where
             ));
         }
 
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         {
             self.verify_mfa_code(&user, &req.code, false).await
         }
 
-        #[cfg(not(feature = "auth-mfa"))]
+        #[cfg(not(feature = "auth-mfa-core"))]
         {
             let _ = user;
             Ok(LoginResponse::error("MFA not supported"))
         }
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn verify_mfa_code(
         &self,
         user: &U::User,
@@ -568,7 +568,7 @@ where
         }
 
         if self.user_store.has_mfa_enabled(user).await? {
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             {
                 let backup_remaining = self.user_store.get_backup_codes(user).await?.len();
                 let mfa_token = self.generate_mfa_token(user).await?;
@@ -585,7 +585,7 @@ where
                 ));
             }
 
-            #[cfg(not(feature = "auth-mfa"))]
+            #[cfg(not(feature = "auth-mfa-core"))]
             {
                 return Ok(LoginResponse::error("MFA enabled but not supported"));
             }
@@ -624,7 +624,7 @@ where
         ))
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn generate_mfa_token(&self, user: &U::User) -> Result<String> {
         let token = generate_secure_token();
         let token_hash = hash_mfa_token(&token);
@@ -639,7 +639,7 @@ where
 }
 
 /// Generate a secure random token.
-#[cfg(feature = "auth-mfa")]
+#[cfg(feature = "auth-mfa-core")]
 fn generate_secure_token() -> String {
     use rand::RngCore;
     let mut bytes = [0u8; 32];
@@ -672,11 +672,11 @@ mod tests {
         locked_until: Option<SystemTime>,
         failed_attempts: u32,
         mfa_enabled: bool,
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         totp_secret: Option<String>,
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         backup_codes: Vec<String>,
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         last_totp_step: Option<u64>,
     }
 
@@ -772,12 +772,12 @@ mod tests {
             Ok(user.mfa_enabled)
         }
 
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         async fn get_totp_secret(&self, user: &Self::User) -> Result<Option<String>> {
             Ok(user.totp_secret.clone())
         }
 
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         async fn consume_totp_step(&self, user: &Self::User, step: u64) -> Result<bool> {
             let mut users = self.users.write().unwrap();
             let Some(user) = users.get_mut(&user.email) else {
@@ -790,12 +790,12 @@ mod tests {
             Ok(true)
         }
 
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         async fn get_backup_codes(&self, user: &Self::User) -> Result<Vec<String>> {
             Ok(user.backup_codes.clone())
         }
 
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         async fn remove_backup_code(&self, user: &Self::User, index: usize) -> Result<()> {
             let mut users = self.users.write().unwrap();
             if let Some(u) = users.get_mut(&user.email)
@@ -806,7 +806,7 @@ mod tests {
             Ok(())
         }
 
-        #[cfg(feature = "auth-mfa")]
+        #[cfg(feature = "auth-mfa-core")]
         async fn consume_backup_code(
             &self,
             user: &Self::User,
@@ -852,11 +852,11 @@ mod tests {
             locked_until: None,
             failed_attempts: 0,
             mfa_enabled: false,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_secret: None,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             backup_codes: vec![],
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             last_totp_step: None,
         }
     }
@@ -869,7 +869,7 @@ mod tests {
         matches!(response, LoginResponse::Error { .. })
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     fn is_mfa_required(response: &LoginResponse) -> bool {
         matches!(response, LoginResponse::MfaRequired { .. })
     }
@@ -881,7 +881,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     fn get_mfa_token(response: &LoginResponse) -> Option<String> {
         match response {
             LoginResponse::MfaRequired { mfa_token, .. } => Some(mfa_token.clone()),
@@ -1186,7 +1186,7 @@ mod tests {
         assert!(is_success(&response));
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     #[tokio::test]
     async fn test_login_mfa_required() {
         use crate::auth::mfa::{TotpConfig, TotpManager};
@@ -1220,7 +1220,7 @@ mod tests {
         assert!(get_mfa_token(&response).is_some());
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     #[tokio::test]
     async fn test_login_with_mfa_code() {
         use crate::auth::mfa::{TotpConfig, TotpManager};
@@ -1267,7 +1267,7 @@ mod tests {
         assert!(is_error(&replay));
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     #[tokio::test]
     async fn test_login_with_eight_digit_mfa_code() {
         use crate::auth::mfa::{TotpConfig, TotpManager};
@@ -1328,7 +1328,7 @@ mod tests {
         assert!(is_error(&replay));
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     #[tokio::test]
     async fn test_login_with_backup_code() {
         use crate::auth::mfa::BackupCodeGenerator;
@@ -1362,7 +1362,7 @@ mod tests {
         assert!(is_success(&response));
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     #[tokio::test]
     async fn test_verify_mfa_with_token() {
         use crate::auth::mfa::{TotpConfig, TotpManager};
@@ -1407,7 +1407,7 @@ mod tests {
         assert!(is_success(&response));
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     #[tokio::test]
     async fn test_verify_mfa_invalid_token() {
         let user_store = TestUserStore::new();
@@ -1427,7 +1427,7 @@ mod tests {
         assert!(result.is_err());
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     #[tokio::test]
     async fn test_verify_mfa_blocked_when_account_locked() {
         use crate::auth::mfa::{TotpConfig, TotpManager};

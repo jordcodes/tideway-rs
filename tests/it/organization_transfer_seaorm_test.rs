@@ -1,5 +1,5 @@
 //! Ownership transfer with the SeaORM organization store against SQLite.
-#![cfg(feature = "organizations-seaorm")]
+#![cfg(feature = "organizations-seaorm-core")]
 
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tideway::organizations::{

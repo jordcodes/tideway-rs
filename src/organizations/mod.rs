@@ -48,12 +48,12 @@ mod utils;
 #[cfg(feature = "billing")]
 mod billing;
 
-#[cfg(feature = "organizations-seaorm")]
+#[cfg(feature = "organizations-seaorm-core")]
 mod sea_orm_store;
 
 pub mod auth;
 
-#[cfg(any(test, feature = "test-organizations"))]
+#[cfg(any(test, feature = "test-organizations-core"))]
 pub mod test;
 
 // Configuration exports
@@ -94,7 +94,7 @@ pub use types::{DefaultOrgRole, OrgRolePermissions, ParseRoleError};
 pub use billing::{BillableOrganization, BillingSeatChecker};
 
 // SeaORM exports (when organizations-seaorm feature enabled)
-#[cfg(feature = "organizations-seaorm")]
+#[cfg(feature = "organizations-seaorm-core")]
 pub use sea_orm_store::{
     InvitationStatus, SeaOrmInvitation, SeaOrmMembership, SeaOrmOrgStore, SeaOrmOrganization,
 };
@@ -106,5 +106,5 @@ pub use auth::{
 };
 
 // Test exports
-#[cfg(any(test, feature = "test-organizations"))]
+#[cfg(any(test, feature = "test-organizations-core"))]
 pub use test::{InMemoryOrgStore, TestInvitation, TestMembership, TestOrganization};

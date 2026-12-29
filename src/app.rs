@@ -6,7 +6,7 @@ use crate::observability::ErrorReporter;
 use crate::metrics::MetricsCollector;
 #[cfg(feature = "cache")]
 use crate::traits::cache::Cache;
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 use crate::traits::database::DatabasePool;
 #[cfg(feature = "jobs")]
 use crate::traits::job::JobQueue;
@@ -26,7 +26,7 @@ use crate::websocket::ConnectionManager;
 /// are optional and can be accessed via trait objects.
 #[derive(Clone)]
 pub struct AppContext {
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub(crate) database: Option<Arc<dyn DatabasePool>>,
 
     #[cfg(feature = "cache")]
@@ -61,14 +61,14 @@ pub struct AppContext {
 }
 
 /// Internal request-extension wrapper for typed auth-provider lookup.
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 #[derive(Clone)]
 pub(crate) struct AuthProviderExtension(pub Arc<dyn std::any::Any + Send + Sync>);
 
 impl AppContext {
     pub fn new() -> Self {
         Self {
-            #[cfg(feature = "database")]
+            #[cfg(feature = "database-core")]
             database: None,
             #[cfg(feature = "cache")]
             cache: None,
@@ -97,7 +97,7 @@ impl AppContext {
     /// Create a builder pre-populated with the current context values.
     pub fn to_builder(&self) -> AppContextBuilder {
         AppContextBuilder {
-            #[cfg(feature = "database")]
+            #[cfg(feature = "database-core")]
             database: self.database.clone(),
             #[cfg(feature = "cache")]
             cache: self.cache.clone(),
@@ -119,7 +119,7 @@ impl AppContext {
     }
 
     /// Get the database pool, returning an error if not configured
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub fn database(&self) -> crate::error::Result<&Arc<dyn DatabasePool>> {
         self.database
             .as_ref()
@@ -127,7 +127,7 @@ impl AppContext {
     }
 
     /// Get the database pool as an Option
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub fn database_opt(&self) -> Option<&Arc<dyn DatabasePool>> {
         self.database.as_ref()
     }
@@ -257,7 +257,7 @@ impl AppContext {
     }
 
     /// Internal helper to expose the configured auth provider for middleware injection.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub(crate) fn auth_provider_extension(&self) -> Option<AuthProviderExtension> {
         self.auth_provider
             .as_ref()
@@ -269,7 +269,7 @@ impl AppContext {
     ///
     /// This is a convenience method for applications using SeaORM.
     /// Returns an error if the database pool is not SeaOrmPool.
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub fn sea_orm_connection(&self) -> crate::error::Result<sea_orm::DatabaseConnection> {
         use crate::database::SeaOrmPool;
         let pool = self.database()?;
@@ -290,7 +290,7 @@ impl Default for AppContext {
 /// Builder for AppContext with fluent API
 #[must_use = "builder does nothing until you call build()"]
 pub struct AppContextBuilder {
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     database: Option<Arc<dyn DatabasePool>>,
     #[cfg(feature = "cache")]
     cache: Option<Arc<dyn Cache>>,
@@ -320,7 +320,7 @@ pub struct AppContextBuilder {
 impl AppContextBuilder {
     pub fn new() -> Self {
         Self {
-            #[cfg(feature = "database")]
+            #[cfg(feature = "database-core")]
             database: None,
             #[cfg(feature = "cache")]
             cache: None,
@@ -342,14 +342,14 @@ impl AppContextBuilder {
     }
 
     /// Set the database pool
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub fn with_database(mut self, pool: Arc<dyn DatabasePool>) -> Self {
         self.database = Some(pool);
         self
     }
 
     /// Set the database pool if provided.
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     pub fn with_optional_database(self, pool: Option<Arc<dyn DatabasePool>>) -> Self {
         if let Some(pool) = pool {
             self.with_database(pool)
@@ -491,7 +491,7 @@ impl AppContextBuilder {
 
     pub fn build(self) -> AppContext {
         AppContext {
-            #[cfg(feature = "database")]
+            #[cfg(feature = "database-core")]
             database: self.database,
             #[cfg(feature = "cache")]
             cache: self.cache,

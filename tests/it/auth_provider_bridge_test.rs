@@ -1,4 +1,4 @@
-#![cfg(feature = "auth")]
+#![cfg(feature = "auth-core")]
 
 use async_trait::async_trait;
 use axum::{Router, routing::get};

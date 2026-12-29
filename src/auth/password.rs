@@ -22,13 +22,13 @@
 use crate::error::{Result, TidewayError};
 use serde::Serialize;
 
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 use std::sync::{Arc, OnceLock};
 
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 use tokio::sync::Semaphore;
 
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 use argon2::{
     Algorithm, Argon2, Params, Version,
     password_hash::{
@@ -101,7 +101,7 @@ impl PasswordHasher {
     /// Hash a password using Argon2id.
     ///
     /// Returns the PHC-formatted hash string (includes algorithm, params, salt, and hash).
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub fn hash(&self, password: &str) -> Result<String> {
         let salt = SaltString::generate(&mut OsRng);
         let argon2 = self.build_argon2()?;
@@ -117,7 +117,7 @@ impl PasswordHasher {
     /// Argon2 is intentionally CPU- and memory-intensive. This method runs the
     /// work on Tokio's blocking pool and bounds concurrent password operations
     /// process-wide to avoid memory spikes under load.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn hash_async(&self, password: &str) -> Result<String> {
         let password = password.to_owned();
         let hasher = self.clone();
@@ -138,7 +138,7 @@ impl PasswordHasher {
     /// Verify a password against a stored hash.
     ///
     /// Uses constant-time comparison to prevent timing attacks.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub fn verify(&self, password: &str, hash: &str) -> Result<bool> {
         let parsed_hash = PasswordHash::new(hash)
             .map_err(|e| TidewayError::Internal(format!("Invalid password hash format: {}", e)))?;
@@ -152,7 +152,7 @@ impl PasswordHasher {
     /// Verify a password without blocking the async runtime.
     ///
     /// Uses the same process-wide concurrency bound as [`Self::hash_async`].
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn verify_async(&self, password: &str, hash: &str) -> Result<bool> {
         let password = password.to_owned();
         let hash = hash.to_owned();
@@ -174,7 +174,7 @@ impl PasswordHasher {
     /// Check if a hash needs to be rehashed (params changed).
     ///
     /// Call this on successful login to transparently upgrade old hashes.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub fn needs_rehash(&self, hash: &str) -> Result<bool> {
         let parsed = PasswordHash::new(hash)
             .map_err(|e| TidewayError::Internal(format!("Invalid hash format: {}", e)))?;
@@ -202,7 +202,7 @@ impl PasswordHasher {
         }
     }
 
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     fn build_argon2(&self) -> Result<Argon2<'static>> {
         let params = Params::new(
             self.config.memory_cost,
@@ -216,33 +216,33 @@ impl PasswordHasher {
     }
 
     // Stub implementations when auth feature is not enabled
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub fn hash(&self, _password: &str) -> Result<String> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub async fn hash_async(&self, _password: &str) -> Result<String> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub fn verify(&self, _password: &str, _hash: &str) -> Result<bool> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub async fn verify_async(&self, _password: &str, _hash: &str) -> Result<bool> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub fn needs_rehash(&self, _hash: &str) -> Result<bool> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
 }
 
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 fn password_work_semaphore() -> &'static Arc<Semaphore> {
     static SEMAPHORE: OnceLock<Arc<Semaphore>> = OnceLock::new();
 
@@ -259,7 +259,7 @@ fn password_work_semaphore() -> &'static Arc<Semaphore> {
 
 /// Password strength validation policy.
 #[derive(Clone, Debug, Serialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct PasswordPolicy {
     /// Minimum length in Unicode scalar values (default: 8).
     pub min_length: usize,
@@ -507,7 +507,7 @@ fn is_special_char(c: char) -> bool {
     )
 }
 
-#[cfg(all(test, feature = "auth"))]
+#[cfg(all(test, feature = "auth-core"))]
 mod tests {
     use super::*;
 

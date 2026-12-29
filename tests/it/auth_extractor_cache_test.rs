@@ -1,4 +1,4 @@
-#![cfg(feature = "auth")]
+#![cfg(feature = "auth-core")]
 
 use axum::body::Body;
 use axum::extract::FromRequestParts;

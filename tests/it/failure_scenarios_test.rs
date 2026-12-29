@@ -165,6 +165,12 @@ async fn test_error_response_format() {
     assert_eq!(response.status(), axum::http::StatusCode::BAD_REQUEST);
 }
 
+#[cfg(any(
+    feature = "database-core",
+    feature = "cache",
+    feature = "sessions",
+    feature = "jobs"
+))]
 #[tokio::test]
 async fn test_app_context_missing_dependencies() {
     use tideway::AppContext;
@@ -172,7 +178,7 @@ async fn test_app_context_missing_dependencies() {
     let ctx = AppContext::new();
 
     // Test database access when not configured
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     {
         let result = ctx.database();
         assert!(result.is_err());

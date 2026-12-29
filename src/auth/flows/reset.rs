@@ -112,7 +112,7 @@ impl<S: PasswordResetStore> PasswordResetFlow<S> {
     }
 
     /// Complete a password reset.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn complete_reset(&self, req: PasswordResetComplete) -> Result<()> {
         // Validate new password
         if let Err(e) = self.password_policy.check(&req.new_password) {
@@ -173,7 +173,7 @@ impl<S: PasswordResetStore> PasswordResetFlow<S> {
         Ok(())
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub async fn complete_reset(&self, _req: PasswordResetComplete) -> Result<()> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }

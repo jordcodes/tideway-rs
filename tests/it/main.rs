@@ -30,11 +30,12 @@ mod ensure_macro_test;
 mod error_reporting_test;
 mod failure_scenarios_test;
 mod jobs_integration_test;
+mod jwt_crypto_backend_test;
 mod macro_docs_test;
 mod merge_router_middleware_test;
 mod metrics_integration_test;
 mod middleware_stack_test;
-#[cfg(feature = "auth-oauth")]
+#[cfg(feature = "auth-oauth-core")]
 mod oauth_test;
 mod organization_seaorm_integrity_test;
 mod organization_transfer_seaorm_test;

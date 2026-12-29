@@ -6,7 +6,7 @@ fn prelude_core_items_are_usable() {
     let _app = App::new();
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 mod database {
     #![deny(ambiguous_glob_imports)]
 

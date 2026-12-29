@@ -1,5 +1,5 @@
 //! SeaORM organization store integrity under concurrent and stale writes.
-#![cfg(feature = "organizations-seaorm")]
+#![cfg(feature = "organizations-seaorm-core")]
 
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use tideway::organizations::{

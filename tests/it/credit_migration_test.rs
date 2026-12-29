@@ -1,5 +1,5 @@
 //! Runs the generated credits migrations against SQLite and checks the store works on top of them.
-#![cfg(feature = "credits-seaorm")]
+#![cfg(feature = "credits-seaorm-core")]
 
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{Database, DatabaseConnection};

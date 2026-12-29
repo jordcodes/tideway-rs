@@ -7,11 +7,13 @@
 # The unmaintained `rustls-pemfile` warning is confined to the opt-in
 # testcontainers dependency graph. The remaining unmaintained warnings are
 # transitive proc-macro/build dependencies and are kept visible by cargo-audit.
-# `rsa` is locked through SQLx's optional MySQL support. Tideway enables only
-# PostgreSQL and SQLite, so the vulnerable RSA code is not in the built graph.
-# `rsa` is also a dev-dependency, used only to generate RS256 key pairs in tests
-# (src/auth/jwt.rs, src/auth/jwt_auth.rs, tests/it/oauth_test.rs). The advisory
-# is a timing side channel in RSA decryption, which no test or library code runs.
+# `rsa` 0.9 is pulled into the lockfile through SQLx's optional MySQL support
+# (unused by Tideway), dev-dependencies (RS256 test key generation), and the
+# opt-in `jwt-rust-crypto` feature (`jsonwebtoken/rust_crypto`). RUSTSEC-2023-0071
+# (Marvin Attack) is a timing side channel in RSA PKCS#1 v1.5 decryption
+# (`RsaPrivateKey::decrypt`); neither Tideway nor `jsonwebtoken` performs RSA
+# decryption (only signing and signature verification). Reassess when
+# `jsonwebtoken` upgrades past `rsa` 0.9 (fixed in `rsa` 0.10).
 ignore = [
     "RUSTSEC-2023-0071",
     # `tokio-tar` is used only by the opt-in test-containers feature. The

@@ -37,7 +37,7 @@ async fn test_with_optional_job_queue() {
     assert!(ctx.jobs_opt().is_none());
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 mod database_tests {
     use super::*;
     use async_trait::async_trait;

@@ -1,5 +1,5 @@
 use crate::app::AuthProviderExtension;
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 use crate::auth::extractors::resolve_test_claims;
 use crate::auth::{provider::AuthProvider, token::TokenExtractor};
 use crate::error::TidewayError;
@@ -48,7 +48,7 @@ impl<P: AuthProvider> RequireAuth<P> {
 
         let (parts, body) = request.into_parts();
 
-        #[cfg(feature = "test-auth-bypass")]
+        #[cfg(feature = "test-auth-bypass-core")]
         let claims = if let Some(claims) = resolve_test_claims(&parts, &provider).await? {
             Arc::new(claims)
         } else {
@@ -56,7 +56,7 @@ impl<P: AuthProvider> RequireAuth<P> {
             Arc::new(provider.verify_token(&token).await?)
         };
 
-        #[cfg(not(feature = "test-auth-bypass"))]
+        #[cfg(not(feature = "test-auth-bypass-core"))]
         let claims = {
             let token = TokenExtractor::from_header(&parts)?;
             Arc::new(provider.verify_token(&token).await?)

@@ -65,7 +65,7 @@ pub mod payment;
 pub mod plans;
 pub mod portal;
 pub mod refund;
-#[cfg(feature = "billing-seaorm")]
+#[cfg(feature = "billing-seaorm-core")]
 pub mod sea_orm_store;
 pub mod seats;
 pub mod storage;
@@ -179,7 +179,7 @@ pub use live_client::{
 };
 
 // SeaORM storage exports
-#[cfg(feature = "billing-seaorm")]
+#[cfg(feature = "billing-seaorm-core")]
 pub use sea_orm_store::SeaOrmBillingStore;
 
 // Validation exports

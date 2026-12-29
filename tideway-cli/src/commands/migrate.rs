@@ -121,7 +121,13 @@ fn has_tideway_feature(doc: &toml_edit::DocumentMut, feature: &str) -> bool {
         .filter_map(|deps| deps.get("tideway"))
         .filter_map(|tideway| tideway.get("features"))
         .filter_map(|features| features.as_array())
-        .any(|arr| arr.iter().any(|value| value.as_str() == Some(feature)))
+        .any(|arr| {
+            arr.iter().any(|value| {
+                value
+                    .as_str()
+                    .is_some_and(|enabled| super::tideway_feature_satisfies(enabled, feature))
+            })
+        })
 }
 
 fn has_dependency(doc: &toml_edit::DocumentMut, dependency: &str) -> bool {

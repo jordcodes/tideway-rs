@@ -1,4 +1,4 @@
-#![cfg(feature = "auth")]
+#![cfg(feature = "auth-core")]
 
 //! Integration tests for authentication flows.
 //!
@@ -32,11 +32,11 @@ struct TestUser {
     locked_until: Option<SystemTime>,
     failed_attempts: u32,
     mfa_enabled: bool,
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     totp_secret: Option<String>,
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     backup_codes: Vec<String>,
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     last_totp_step: Option<u64>,
 }
 
@@ -66,11 +66,11 @@ impl InMemoryUserStore {
             locked_until: None,
             failed_attempts: 0,
             mfa_enabled: false,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_secret: None,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             backup_codes: vec![],
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             last_totp_step: None,
         };
         self.users
@@ -80,7 +80,7 @@ impl InMemoryUserStore {
         id
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     fn enable_mfa(&self, email: &str, secret: &str, backup_codes: Vec<String>) {
         let mut users = self.users.write().unwrap();
         if let Some(user) = users.get_mut(&email.to_lowercase()) {
@@ -180,12 +180,12 @@ impl UserStore for InMemoryUserStore {
         Ok(user.mfa_enabled)
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn get_totp_secret(&self, user: &Self::User) -> Result<Option<String>> {
         Ok(user.totp_secret.clone())
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn consume_totp_step(&self, user: &Self::User, step: u64) -> Result<bool> {
         let mut users = self.users.write().unwrap();
         let Some(user) = users.get_mut(&user.email) else {
@@ -198,12 +198,12 @@ impl UserStore for InMemoryUserStore {
         Ok(true)
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn get_backup_codes(&self, user: &Self::User) -> Result<Vec<String>> {
         Ok(user.backup_codes.clone())
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn remove_backup_code(&self, user: &Self::User, index: usize) -> Result<()> {
         let mut users = self.users.write().unwrap();
         if let Some(u) = users.get_mut(&user.email)
@@ -214,7 +214,7 @@ impl UserStore for InMemoryUserStore {
         Ok(())
     }
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn consume_backup_code(&self, user: &Self::User, code: &str) -> Result<Option<usize>> {
         let mut users = self.users.write().unwrap();
         let Some(user) = users.get_mut(&user.email) else {
@@ -258,11 +258,11 @@ impl UserCreator for InMemoryUserStore {
             locked_until: None,
             failed_attempts: 0,
             mfa_enabled: false,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             totp_secret: None,
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             backup_codes: vec![],
-            #[cfg(feature = "auth-mfa")]
+            #[cfg(feature = "auth-mfa-core")]
             last_totp_step: None,
         };
         self.users
@@ -478,7 +478,7 @@ async fn login_handler(
     Ok(Json(response))
 }
 
-#[cfg(feature = "auth-mfa")]
+#[cfg(feature = "auth-mfa-core")]
 async fn verify_mfa_handler(
     State(state): State<AppState>,
     Json(req): Json<tideway::auth::MfaVerifyRequest>,
@@ -512,7 +512,7 @@ fn create_test_app(user_store: InMemoryUserStore) -> (Router, AppState) {
         .route("/auth/register", post(register_handler))
         .route("/auth/login", post(login_handler));
 
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     let router = router.route("/auth/mfa/verify", post(verify_mfa_handler));
 
     let router = router.with_state(state.clone());
@@ -750,7 +750,7 @@ async fn test_login_clears_failed_attempts_on_success() {
 // MFA Tests
 // =============================================================================
 
-#[cfg(feature = "auth-mfa")]
+#[cfg(feature = "auth-mfa-core")]
 mod mfa_tests {
     use super::*;
     use tideway::auth::mfa::{TotpConfig, TotpManager};

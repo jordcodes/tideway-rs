@@ -634,7 +634,7 @@ where
     }
 }
 
-#[cfg(feature = "organizations-seaorm")]
+#[cfg(feature = "organizations-seaorm-core")]
 impl<S, A>
     OrganizationManager<
         super::sea_orm_store::SeaOrmOrgStore,
