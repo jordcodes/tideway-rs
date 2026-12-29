@@ -363,15 +363,15 @@ impl UserStore for Accounts {
     async fn has_mfa_enabled(&self, user: &User) -> Result<bool> {
         Ok(user.mfa_enabled)
     }
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn get_totp_secret(&self, _: &User) -> Result<Option<String>> {
         Ok(None)
     }
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn get_backup_codes(&self, _: &User) -> Result<Vec<String>> {
         Ok(vec!["code".into()])
     }
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     async fn remove_backup_code(&self, _: &User, _: usize) -> Result<()> {
         Ok(())
     }
@@ -956,8 +956,8 @@ async fn external_login_still_requires_mfa() {
         .complete_external_login(&user, false)
         .await
         .unwrap();
-    #[cfg(feature = "auth-mfa")]
+    #[cfg(feature = "auth-mfa-core")]
     assert!(matches!(response, LoginResponse::MfaRequired { .. }));
-    #[cfg(not(feature = "auth-mfa"))]
+    #[cfg(not(feature = "auth-mfa-core"))]
     assert!(matches!(response, LoginResponse::Error { .. }));
 }

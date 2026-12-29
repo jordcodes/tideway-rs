@@ -41,13 +41,13 @@
 #![allow(async_fn_in_trait)] // async_trait macro handles Send/Sync bounds properly
 
 mod app;
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 pub mod auth;
-#[cfg(all(not(feature = "auth"), feature = "feature-gate-errors"))]
+#[cfg(all(not(feature = "auth-core"), feature = "feature-gate-errors"))]
 pub mod auth {
     compile_error!("Enable the `auth` feature to use tideway::auth");
 }
-#[cfg(all(not(feature = "auth"), feature = "feature-gate-warnings"))]
+#[cfg(all(not(feature = "auth-core"), feature = "feature-gate-warnings"))]
 #[deprecated(note = "Enable the `auth` feature to use tideway::auth")]
 pub mod auth {}
 #[cfg(feature = "billing")]
@@ -68,13 +68,13 @@ pub mod credits {
 #[cfg(all(not(feature = "credits"), feature = "feature-gate-warnings"))]
 #[deprecated(note = "Enable the `credits` feature to use tideway::credits")]
 pub mod credits {}
-#[cfg(feature = "organizations")]
+#[cfg(feature = "organizations-core")]
 pub mod organizations;
-#[cfg(all(not(feature = "organizations"), feature = "feature-gate-errors"))]
+#[cfg(all(not(feature = "organizations-core"), feature = "feature-gate-errors"))]
 pub mod organizations {
     compile_error!("Enable the `organizations` feature to use tideway::organizations");
 }
-#[cfg(all(not(feature = "organizations"), feature = "feature-gate-warnings"))]
+#[cfg(all(not(feature = "organizations-core"), feature = "feature-gate-warnings"))]
 #[deprecated(note = "Enable the `organizations` feature to use tideway::organizations")]
 pub mod organizations {}
 #[cfg(feature = "admin")]
@@ -101,13 +101,13 @@ pub mod compression;
 mod config;
 mod core;
 pub mod cors;
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 pub mod database;
-#[cfg(all(not(feature = "database"), feature = "feature-gate-errors"))]
+#[cfg(all(not(feature = "database-core"), feature = "feature-gate-errors"))]
 pub mod database {
     compile_error!("Enable the `database` feature to use tideway::database");
 }
-#[cfg(all(not(feature = "database"), feature = "feature-gate-warnings"))]
+#[cfg(all(not(feature = "database-core"), feature = "feature-gate-warnings"))]
 #[deprecated(note = "Enable the `database` feature to use tideway::database")]
 pub mod database {}
 mod error;
@@ -124,13 +124,13 @@ pub mod metrics {
 pub mod metrics {}
 mod middleware;
 pub mod observability;
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 pub mod openapi;
-#[cfg(all(not(feature = "openapi"), feature = "feature-gate-errors"))]
+#[cfg(all(not(feature = "openapi-core"), feature = "feature-gate-errors"))]
 pub mod openapi {
     compile_error!("Enable the `openapi` feature to use tideway::openapi");
 }
-#[cfg(all(not(feature = "openapi"), feature = "feature-gate-warnings"))]
+#[cfg(all(not(feature = "openapi-core"), feature = "feature-gate-warnings"))]
 #[deprecated(note = "Enable the `openapi` feature to use tideway::openapi")]
 pub mod openapi {}
 pub mod policy;
@@ -179,7 +179,7 @@ mod test_logs;
 pub mod testing;
 pub mod timeout;
 #[cfg(any(
-    feature = "database",
+    feature = "database-core",
     feature = "cache",
     feature = "sessions",
     feature = "jobs",
@@ -455,7 +455,7 @@ macro_rules! module {
         }
     };
 }
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 pub use database::SeaOrmPool;
 #[cfg(feature = "email")]
 pub use email::{ConsoleMailer, ResendConfig, ResendMailer, SmtpConfig, SmtpMailer};
@@ -466,7 +466,7 @@ pub use jobs::{
 };
 #[cfg(all(feature = "jobs", feature = "jobs-redis"))]
 pub use jobs::{RedisJobQueue, RedisSchedulerLock};
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 pub use traits::database::{DatabaseConnection, DatabasePool};
 #[cfg(feature = "jobs")]
 pub use traits::job::{Job, JobData, JobQueue};

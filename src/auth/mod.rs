@@ -40,14 +40,14 @@ pub mod api_keys;
 #[cfg(feature = "auth-breach")]
 pub mod breach;
 pub mod deletion;
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 pub mod flows;
 pub mod impersonation;
 pub mod jwt_issuer;
 pub mod lockout;
-#[cfg(feature = "auth-mfa")]
+#[cfg(feature = "auth-mfa-core")]
 pub mod mfa;
-#[cfg(feature = "auth-oauth")]
+#[cfg(feature = "auth-oauth-core")]
 pub mod oauth;
 pub mod password;
 pub mod refresh;
@@ -79,7 +79,7 @@ pub use refresh::{TokenRefreshFlow, UserLoader};
 pub use storage::{RefreshTokenStore, UserStore};
 
 // Flow re-exports (when auth feature enabled)
-#[cfg(feature = "auth")]
+#[cfg(feature = "auth-core")]
 pub use flows::{
     AuthRateLimitConfig, AuthRateLimiter, EmailVerificationFlow, EmailVerifyRequest, LoginFlow,
     LoginFlowConfig, LoginHttpResponse, LoginRateLimitConfig, LoginRateLimiter, LoginRequest,
@@ -90,7 +90,7 @@ pub use flows::{
 };
 
 // MFA re-exports (when auth-mfa feature enabled)
-#[cfg(feature = "auth-mfa")]
+#[cfg(feature = "auth-mfa-core")]
 pub use mfa::{
     BackupCodeGenerator, BackupCodes, MfaSecretCipher, MfaStore, TotpConfig, TotpManager, TotpSetup,
 };
@@ -104,7 +104,7 @@ pub use storage::token::MfaTokenStore;
 pub use storage::user::{PasswordResetStore, UserCreator, VerificationStore};
 
 // Session re-exports
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub use sessions::test::InMemorySessionStore;
 pub use sessions::{
     SessionCreateResult, SessionInfo, SessionLimitConfig, SessionManager, SessionMetadata,
@@ -112,21 +112,21 @@ pub use sessions::{
 };
 
 // Trusted device re-exports
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub use trusted_device::test::InMemoryTrustedDeviceStore;
 pub use trusted_device::{
     DeviceFingerprint, TrustedDevice, TrustedDeviceConfig, TrustedDeviceManager, TrustedDeviceStore,
 };
 
 // Lockout re-exports
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub use lockout::test::InMemoryLockoutStore;
 pub use lockout::{
     FailedAttemptResult, LockoutManager, LockoutPolicy, LockoutStatus, LockoutStore,
 };
 
 // Deletion re-exports
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub use deletion::test::InMemoryDeletionStore;
 pub use deletion::{
     AccountDeletionFlow, AccountDeletionStore, CleanupStats, DeletionConfig, DeletionRequest,
@@ -134,9 +134,9 @@ pub use deletion::{
 };
 
 // API key re-exports
-#[cfg(feature = "api-keys-seaorm")]
+#[cfg(feature = "api-keys-seaorm-core")]
 pub use api_keys::SeaOrmApiKeyStore;
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub use api_keys::test::InMemoryApiKeyStore;
 pub use api_keys::{
     ApiKey, ApiKeyAuth, ApiKeyAuthenticator, ApiKeyConfig, ApiKeyExtension, ApiKeyManager,
@@ -144,7 +144,7 @@ pub use api_keys::{
 };
 
 // Impersonation re-exports
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub use impersonation::test::InMemoryImpersonationStore;
 pub use impersonation::{
     BlockedAction, ImpersonationAuditEntry, ImpersonationClaims, ImpersonationConfig,

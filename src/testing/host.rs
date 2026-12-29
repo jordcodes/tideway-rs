@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tower::ServiceExt;
 
-#[cfg(feature = "test-auth-bypass")]
+#[cfg(feature = "test-auth-bypass-core")]
 use crate::auth::extractors::{TEST_CLAIMS_HEADER, TEST_USER_ID_HEADER, encode_test_claims_header};
 use crate::{App, Config, ConfigBuilder};
 
@@ -690,13 +690,13 @@ impl HostScenario {
     }
 
     /// Set the test bypass user identity when the `test-auth-bypass` feature is enabled.
-    #[cfg(feature = "test-auth-bypass")]
+    #[cfg(feature = "test-auth-bypass-core")]
     pub fn with_test_user(&mut self, user_id: &str) -> &mut Self {
         self.header(TEST_USER_ID_HEADER, user_id)
     }
 
     /// Set synthetic claims for test bypass when the `test-auth-bypass` feature is enabled.
-    #[cfg(feature = "test-auth-bypass")]
+    #[cfg(feature = "test-auth-bypass-core")]
     pub fn with_test_claims<T: Serialize>(&mut self, claims: &T) -> &mut Self {
         let encoded = encode_test_claims_header(claims);
         self.header(TEST_CLAIMS_HEADER, &encoded)

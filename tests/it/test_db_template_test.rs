@@ -1,6 +1,6 @@
 //! Checks that PostgreSQL test databases are copied from a migrated template, and that databases
 //! left behind by dead test processes are swept.
-#![cfg(feature = "database")]
+#![cfg(feature = "database-core")]
 
 use crate::support;
 use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};

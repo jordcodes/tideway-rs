@@ -10,6 +10,18 @@ Tideway provides built-in OpenAPI 3.0 documentation support using the `utoipa` c
 - **Flexible visibility control** for different environments
 - **JWT Bearer authentication** support
 
+### Granular OpenAPI Features
+
+The default `openapi` feature enables both OpenAPI spec generation (`openapi-core`) and the
+embedded Swagger UI asset bundle (`openapi-swagger-ui`). If you only need `utoipa` schema
+derives and the `/api-docs/openapi.json` endpoint without embedding Swagger UI assets, disable
+default features and enable `openapi-core`:
+
+```toml
+[dependencies]
+tideway = { version = "0.9.1", default-features = false, features = ["openapi-core"] }
+```
+
 ## Configuration
 
 OpenAPI support is controlled via environment variables. Each variable can also be set with a

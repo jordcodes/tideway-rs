@@ -23,7 +23,24 @@ async fn example(pool: Arc<dyn DatabasePool>) -> tideway::Result<()> {
 
 ### SeaORM
 
-The default database implementation uses SeaORM:
+The default `database` feature enables SeaORM with both PostgreSQL and SQLite drivers
+(`database-postgres` + `database-sqlite`), and disables `sea-orm-migration`'s CLI feature
+(avoiding `clap` and `sea-orm-cli` when migrations are run programmatically; note that `dotenvy`
+still appears transitively through `sqlx-macros-core`).
+
+PostgreSQL-only applications can omit bundled SQLite (`libsqlite3-sys`) by disabling default
+features and enabling `database-postgres` alongside any driver-neutral `*-seaorm-core` store
+features (`billing-seaorm-core`, `credits-seaorm-core`, `organizations-seaorm-core`,
+`api-keys-seaorm-core`):
+
+```toml
+[dependencies]
+tideway = { version = "0.9.1", default-features = false, features = ["database-postgres", "billing-seaorm-core"] }
+```
+
+SQLite-only applications can similarly enable `database-sqlite`. Existing features
+(`database`, `billing-seaorm`, `credits-seaorm`, `organizations-seaorm`, `api-keys-seaorm`)
+continue enabling both PostgreSQL and SQLite drivers for backwards compatibility.
 
 ```rust
 use tideway::{AppContext, SeaOrmPool};

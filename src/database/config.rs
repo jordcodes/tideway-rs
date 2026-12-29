@@ -125,34 +125,55 @@ impl DatabaseConfig {
     }
 }
 
+fn is_sensitive_query_param(key: &str) -> bool {
+    matches!(
+        key.to_ascii_lowercase().as_str(),
+        "password"
+            | "pass"
+            | "passwd"
+            | "pwd"
+            | "sslpassword"
+            | "token"
+            | "secret"
+            | "access_token"
+            | "auth_token"
+            | "api_key"
+            | "apikey"
+    )
+}
+
 /// Redact credentials from a database URL
 ///
-/// Replaces the password in URLs of the form `scheme://user:password@host/path`
-/// with `[REDACTED]`. Safe for logging and error messages.
+/// Replaces passwords in userinfo (`scheme://user:password@host/path`) and sensitive
+/// query parameters (such as `?password=...`) with `[REDACTED]`. Unparseable URLs
+/// are replaced with a fixed redaction marker so credentials can never leak.
 pub fn redact_database_url(url: &str) -> String {
-    // Try to parse as URL, fall back to simple redaction
     if let Ok(mut parsed) = url::Url::parse(url) {
         if parsed.password().is_some() {
             // Replace password with redacted marker
             let _ = parsed.set_password(Some("[REDACTED]"));
         }
-        parsed.to_string()
-    } else {
-        // Fallback: simple regex-like replacement for common patterns
-        // Matches user:password@ pattern
-        if let Some(at_pos) = url.find('@')
-            && let Some(colon_pos) = url[..at_pos].rfind(':')
-        {
-            // Check if there's a scheme before this (://user:pass@)
-            if let Some(scheme_end) = url.find("://")
-                && colon_pos > scheme_end + 3
-            {
-                // Found password pattern
-                return format!("{}[REDACTED]{}", &url[..colon_pos + 1], &url[at_pos..]);
+        if parsed.query().is_some() {
+            let pairs: Vec<(String, String)> = parsed
+                .query_pairs()
+                .map(|(k, v)| {
+                    if is_sensitive_query_param(&k) {
+                        (k.into_owned(), "[REDACTED]".to_string())
+                    } else {
+                        (k.into_owned(), v.into_owned())
+                    }
+                })
+                .collect();
+            let had_sensitive = parsed
+                .query_pairs()
+                .any(|(k, _)| is_sensitive_query_param(&k));
+            if had_sensitive {
+                parsed.query_pairs_mut().clear().extend_pairs(pairs);
             }
         }
-        // Can't identify password, return as-is (might not contain one)
-        url.to_string()
+        parsed.to_string()
+    } else {
+        "[REDACTED_DATABASE_URL]".to_string()
     }
 }
 
@@ -221,6 +242,38 @@ mod tests {
         let url = "postgres://localhost:5432/mydb";
         let redacted = redact_database_url(url);
         assert_eq!(redacted, url);
+    }
+
+    #[test]
+    fn test_redact_url_with_query_password() {
+        let url = "postgres://alice@db.internal:5432/app?password=query-secret&sslmode=require";
+        let redacted = redact_database_url(url);
+        assert!(
+            !redacted.contains("query-secret"),
+            "Query password leaked: {redacted}"
+        );
+        assert!(
+            redacted.contains("REDACTED"),
+            "Expected redaction marker: {redacted}"
+        );
+        assert!(
+            redacted.contains("sslmode=require"),
+            "Non-sensitive query parameter should be preserved: {redacted}"
+        );
+    }
+
+    #[test]
+    fn test_redact_malformed_url_never_leaks_credentials() {
+        for malformed in [
+            "postgres://alice:part1:part2@bad host/app",
+            "not-a-url?%70assword=encoded-secret",
+        ] {
+            let redacted = redact_database_url(malformed);
+            assert_eq!(redacted, "[REDACTED_DATABASE_URL]");
+            assert!(!redacted.contains("part1"));
+            assert!(!redacted.contains("part2"));
+            assert!(!redacted.contains("encoded-secret"));
+        }
     }
 
     #[test]

@@ -10,7 +10,7 @@ use std::sync::Arc;
 /// Health check status
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum HealthStatus {
     Healthy,
@@ -20,7 +20,7 @@ pub enum HealthStatus {
 
 /// Health check result for a single component
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct ComponentHealth {
     pub name: String,
     pub status: HealthStatus,
@@ -30,7 +30,7 @@ pub struct ComponentHealth {
 
 /// Overall health check response
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct HealthResponse {
     pub status: HealthStatus,
     pub checks: Vec<ComponentHealth>,

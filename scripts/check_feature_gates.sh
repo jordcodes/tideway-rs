@@ -51,7 +51,7 @@ if ! output="$(check_features feature-gate-warnings)"; then
   failures=1
 fi
 
-for feature in admin auth billing database-sqlx jobs openapi organizations websocket; do
+for feature in admin auth auth-core,jwt-rust-crypto auth-mfa auth-oauth billing billing-seaorm database-postgres database-sqlite database-sqlx jobs openapi openapi-core organizations websocket; do
   echo "[feature-gates] isolated feature: $feature"
   if ! output="$(check_features "$feature")"; then
     echo "expected isolated feature build to succeed for $feature:"

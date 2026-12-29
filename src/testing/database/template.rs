@@ -6,14 +6,14 @@
 //! binaries don't race) and every test database is then a `CREATE DATABASE … TEMPLATE` copy of it.
 
 use super::{KEEP_DBS_ENV, build_test_db_url, escape_identifier};
-use sea_orm::{
-    ConnectOptions, ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, DbErr,
-    Statement,
-};
+#[cfg(feature = "database-postgres")]
+use sea_orm::ConnectOptions;
+use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, DbErr, Statement};
 use sea_orm_migration::MigratorTrait;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex};
+#[cfg(feature = "database-postgres")]
 use std::time::Duration;
 use tokio::sync::OnceCell;
 
@@ -28,6 +28,7 @@ type TemplateCell = Arc<OnceCell<Result<(), String>>>;
 
 static TEMPLATES: LazyLock<Mutex<HashMap<(String, String), TemplateCell>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+#[cfg(feature = "database-postgres")]
 static TEST_DB_SWEEP: OnceCell<()> = OnceCell::const_new();
 static TEMPLATE_SWEEP: OnceCell<()> = OnceCell::const_new();
 
@@ -82,6 +83,7 @@ pub(super) fn forget_template(admin_url: &str, template: &str) {
 
 /// Create `db_name` as a copy of `template`. Holds the template's advisory lock in shared mode
 /// so a concurrent sweep can't drop the template mid-copy.
+#[cfg(feature = "database-postgres")]
 pub(super) async fn create_from_template(
     admin: &DatabaseConnection,
     db_name: &str,
@@ -136,7 +138,11 @@ async fn build_template_locked<M: MigratorTrait>(
         .await?;
 
     let migrated = async {
-        let connection = Database::connect(build_test_db_url(admin_url, &building)?).await?;
+        let building_url = build_test_db_url(admin_url, &building)?;
+        let connection = Database::connect(&building_url).await.map_err(|e| {
+            let redacted = crate::database::redact_database_url(&building_url);
+            DbErr::Custom(e.to_string().replace(&building_url, &redacted))
+        })?;
         let result = M::up(&connection, None).await;
         let _ = connection.close().await;
         result
@@ -161,6 +167,7 @@ async fn build_template_locked<M: MigratorTrait>(
 
 /// Drop leftover `test_db_<pid>_<n>` databases once per process. Skipped with
 /// `TIDEWAY_TEST_KEEP_DBS=1` so kept databases survive later runs too.
+#[cfg(feature = "database-postgres")]
 pub(super) async fn sweep_test_dbs_once(admin_url: &str) {
     if keep_dbs() {
         return;
@@ -330,13 +337,28 @@ fn lock_key(template: &str) -> i64 {
 
 /// A single-connection admin pool, so session-level advisory locks stay on one connection.
 pub(super) async fn connect_admin(admin_url: &str) -> Result<DatabaseConnection, DbErr> {
-    let mut options = ConnectOptions::new(admin_url);
-    options
-        .max_connections(1)
-        .connect_timeout(Duration::from_secs(5))
-        .acquire_timeout(Duration::from_secs(5))
-        .sqlx_logging(false);
-    Database::connect(options).await
+    #[cfg(not(feature = "database-postgres"))]
+    {
+        let _ = admin_url;
+        return Err(DbErr::Custom(
+            "PostgreSQL database driver is not enabled (enable the `database-postgres` or `database` feature)"
+                .to_string(),
+        ));
+    }
+
+    #[cfg(feature = "database-postgres")]
+    {
+        let mut options = ConnectOptions::new(admin_url);
+        options
+            .max_connections(1)
+            .connect_timeout(Duration::from_secs(5))
+            .acquire_timeout(Duration::from_secs(5))
+            .sqlx_logging(false);
+        Database::connect(options).await.map_err(|e| {
+            let redacted = crate::database::redact_database_url(admin_url);
+            DbErr::Custom(e.to_string().replace(admin_url, &redacted))
+        })
+    }
 }
 
 async fn execute_with_key(admin: &DatabaseConnection, sql: &str, key: i64) -> Result<(), DbErr> {

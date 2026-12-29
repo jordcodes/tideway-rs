@@ -246,13 +246,13 @@ impl IdempotencyStore for MemoryIdempotencyStore {
 }
 
 /// Database-backed idempotency store (when using SeaORM)
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 pub struct DatabaseIdempotencyStore {
     db: sea_orm::DatabaseConnection,
     claim_ttl: Duration,
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 impl DatabaseIdempotencyStore {
     pub fn new(db: sea_orm::DatabaseConnection) -> Self {
         Self {
@@ -268,7 +268,7 @@ impl DatabaseIdempotencyStore {
     }
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 #[async_trait]
 impl IdempotencyStore for DatabaseIdempotencyStore {
     async fn acquire_claim(&self, event_id: &str) -> Result<ClaimOutcome> {
@@ -508,7 +508,7 @@ impl IdempotencyStore for DatabaseIdempotencyStore {
     }
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 mod db_entity {
     use sea_orm::entity::prelude::*;
 
@@ -794,7 +794,7 @@ mod tests {
         assert!(store2.is_processed("shared-event").await.unwrap());
     }
 
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     mod database_tests {
         use super::super::*;
         use sea_orm::{ConnectionTrait, Database, Statement};

@@ -94,7 +94,7 @@ pub trait AuthProvider: Send + Sync + Clone + 'static {
     /// This is only compiled when the `test-auth-bypass` feature is enabled.
     /// Override it if you want Tideway's test harness to support
     /// `with_test_user(...)` / `X-Test-User-Id` for your provider.
-    #[cfg(feature = "test-auth-bypass")]
+    #[cfg(feature = "test-auth-bypass-core")]
     async fn test_claims(&self, _user_id: &str) -> Result<Self::Claims> {
         Err(crate::error::TidewayError::internal(
             "Test auth bypass is enabled, but this auth provider does not implement `AuthProvider::test_claims`. \

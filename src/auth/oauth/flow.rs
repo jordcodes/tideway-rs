@@ -335,6 +335,7 @@ where
 {
     /// Create a flow with no providers registered.
     pub fn new(state_store: S, accounts: A) -> Result<Self> {
+        crate::auth::jwt::ensure_jwt_crypto_provider();
         Ok(Self {
             providers: HashMap::new(),
             state_store,

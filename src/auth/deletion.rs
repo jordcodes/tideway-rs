@@ -306,9 +306,9 @@ pub trait AccountDeletionStore: Send + Sync {
 pub struct AccountDeletionFlow<S: AccountDeletionStore> {
     store: S,
     config: DeletionConfig,
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     password_hasher: crate::auth::password::PasswordHasher,
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     rate_limiter: Option<crate::auth::flows::AuthRateLimiter>,
 }
 
@@ -319,9 +319,9 @@ impl<S: AccountDeletionStore> AccountDeletionFlow<S> {
         Self {
             store,
             config,
-            #[cfg(feature = "auth")]
+            #[cfg(feature = "auth-core")]
             password_hasher: crate::auth::password::PasswordHasher::default(),
-            #[cfg(feature = "auth")]
+            #[cfg(feature = "auth-core")]
             rate_limiter: Some(crate::auth::flows::AuthRateLimiter::new(
                 crate::auth::flows::AuthRateLimitConfig::default(),
             )),
@@ -329,7 +329,7 @@ impl<S: AccountDeletionStore> AccountDeletionFlow<S> {
     }
 
     /// Use a custom per-user limiter for password attempts.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     #[must_use]
     pub fn with_rate_limiter(mut self, rate_limiter: crate::auth::flows::AuthRateLimiter) -> Self {
         self.rate_limiter = Some(rate_limiter);
@@ -339,7 +339,7 @@ impl<S: AccountDeletionStore> AccountDeletionFlow<S> {
     /// Disable the per-user password attempt limit.
     ///
     /// Only do this when an equivalent per-account limit is enforced elsewhere.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     #[must_use]
     pub fn without_rate_limiter(mut self) -> Self {
         self.rate_limiter = None;
@@ -356,7 +356,7 @@ impl<S: AccountDeletionStore> AccountDeletionFlow<S> {
     ///
     /// If a grace period is configured, schedules deletion for later.
     /// Otherwise, deletes immediately.
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn request_deletion(&self, req: DeletionRequest) -> Result<DeletionResult> {
         // Check user exists
         if !self.store.user_exists(&req.user_id).await? {
@@ -450,7 +450,7 @@ impl<S: AccountDeletionStore> AccountDeletionFlow<S> {
         })
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub async fn request_deletion(&self, _req: DeletionRequest) -> Result<DeletionResult> {
         Err(TidewayError::Internal("auth feature not enabled".into()))
     }
@@ -645,7 +645,7 @@ fn truncate_string(s: &str, max_len: usize) -> String {
 }
 
 /// In-memory store for testing.
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub mod test {
     use super::*;
     use std::collections::HashMap;
@@ -906,12 +906,12 @@ mod tests {
     use test::InMemoryDeletionStore;
 
     fn create_test_hash(password: &str) -> String {
-        #[cfg(feature = "auth")]
+        #[cfg(feature = "auth-core")]
         {
             use crate::auth::password::PasswordHasher;
             PasswordHasher::default().hash(password).unwrap()
         }
-        #[cfg(not(feature = "auth"))]
+        #[cfg(not(feature = "auth-core"))]
         {
             let _ = password;
             "hash".to_string()
@@ -1132,7 +1132,7 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     #[tokio::test]
     async fn test_password_guesses_are_rate_limited() {
         let store = InMemoryDeletionStore::new();

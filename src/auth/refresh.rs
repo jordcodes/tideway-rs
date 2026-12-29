@@ -109,6 +109,7 @@ where
 {
     /// Create a new token refresh flow.
     pub fn new(issuer: JwtIssuer, store: S, user_loader: L, secret: &[u8]) -> Self {
+        crate::auth::jwt::ensure_jwt_crypto_provider();
         let mut validation = Validation::new(issuer.algorithm());
         validation.validate_nbf = true;
         validation.set_issuer(&[issuer.issuer()]);
@@ -132,6 +133,7 @@ where
         user_loader: L,
         public_key_pem: &[u8],
     ) -> Result<Self> {
+        crate::auth::jwt::ensure_jwt_crypto_provider();
         let mut validation = Validation::new(Algorithm::RS256);
         validation.validate_nbf = true;
         validation.set_issuer(&[issuer.issuer()]);
@@ -141,6 +143,7 @@ where
 
         let decoding_key = DecodingKey::from_rsa_pem(public_key_pem)
             .map_err(|e| TidewayError::Internal(format!("Invalid RSA public key: {}", e)))?;
+        crate::auth::jwt::validate_rsa_decoding_key_bits(&decoding_key)?;
 
         Ok(Self {
             issuer,

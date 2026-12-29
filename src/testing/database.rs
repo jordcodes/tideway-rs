@@ -28,17 +28,21 @@
 //! }
 //! ```
 
-use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbErr, Statement};
+#[cfg(any(feature = "database-postgres", feature = "database-sqlite"))]
+use sea_orm::Database;
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, Statement};
 use sea_orm_migration::MigratorTrait;
-#[cfg(feature = "test-containers")]
+#[cfg(all(feature = "test-containers", feature = "database-postgres"))]
 use std::sync::Arc;
+#[cfg(feature = "database-postgres")]
 use std::sync::atomic::{AtomicU64, Ordering};
 use url::Url;
 
-#[cfg(feature = "test-containers")]
+#[cfg(all(feature = "test-containers", feature = "database-postgres"))]
 mod postgres_container;
 mod template;
 
+#[cfg(feature = "database-postgres")]
 static TEST_DB_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Set to `1` to keep per-test PostgreSQL databases instead of dropping them.
@@ -78,7 +82,7 @@ pub struct TestDb {
     backend: TestDbBackend,
     /// The per-test database to drop, for the `Postgres` backend only.
     postgres: Option<PostgresTestDatabase>,
-    #[cfg(feature = "test-containers")]
+    #[cfg(all(feature = "test-containers", feature = "database-postgres"))]
     #[allow(dead_code)]
     container: Option<Arc<postgres_container::PostgresContainer>>,
 }
@@ -133,27 +137,38 @@ impl TestDb {
     /// }
     /// ```
     pub async fn new_with_migrator<M: MigratorTrait>() -> Result<Self, DbErr> {
-        // Use SQLite with optimized settings for tests:
-        // - WAL mode for better concurrency
-        // - Shared cache to allow multiple connections
-        let connection = Database::connect("sqlite::memory:?mode=rwc&cache=shared").await?;
+        #[cfg(not(feature = "database-sqlite"))]
+        {
+            return Err(DbErr::Custom(
+                "SQLite database driver is not enabled (enable the `database-sqlite` or `database` feature)"
+                    .to_string(),
+            ));
+        }
 
-        // Enable WAL mode for better concurrent access
-        connection
-            .execute_unprepared("PRAGMA journal_mode=WAL;")
-            .await?;
-        connection
-            .execute_unprepared("PRAGMA busy_timeout=5000;")
-            .await?;
+        #[cfg(feature = "database-sqlite")]
+        {
+            // Use SQLite with optimized settings for tests:
+            // - WAL mode for better concurrency
+            // - Shared cache to allow multiple connections
+            let connection = Database::connect("sqlite::memory:?mode=rwc&cache=shared").await?;
 
-        M::up(&connection, None).await?;
-        Ok(Self {
-            connection,
-            backend: TestDbBackend::SqliteMemory,
-            postgres: None,
-            #[cfg(feature = "test-containers")]
-            container: None,
-        })
+            // Enable WAL mode for better concurrent access
+            connection
+                .execute_unprepared("PRAGMA journal_mode=WAL;")
+                .await?;
+            connection
+                .execute_unprepared("PRAGMA busy_timeout=5000;")
+                .await?;
+
+            M::up(&connection, None).await?;
+            Ok(Self {
+                connection,
+                backend: TestDbBackend::SqliteMemory,
+                postgres: None,
+                #[cfg(all(feature = "test-containers", feature = "database-postgres"))]
+                container: None,
+            })
+        }
     }
 
     /// Create a new test database without running migrations
@@ -173,24 +188,35 @@ impl TestDb {
     /// }
     /// ```
     pub async fn new() -> Result<Self, DbErr> {
-        // Use SQLite with optimized settings for tests
-        let connection = Database::connect("sqlite::memory:?mode=rwc&cache=shared").await?;
+        #[cfg(not(feature = "database-sqlite"))]
+        {
+            return Err(DbErr::Custom(
+                "SQLite database driver is not enabled (enable the `database-sqlite` or `database` feature)"
+                    .to_string(),
+            ));
+        }
 
-        // Enable WAL mode for better concurrent access
-        connection
-            .execute_unprepared("PRAGMA journal_mode=WAL;")
-            .await?;
-        connection
-            .execute_unprepared("PRAGMA busy_timeout=5000;")
-            .await?;
+        #[cfg(feature = "database-sqlite")]
+        {
+            // Use SQLite with optimized settings for tests
+            let connection = Database::connect("sqlite::memory:?mode=rwc&cache=shared").await?;
 
-        Ok(Self {
-            connection,
-            backend: TestDbBackend::SqliteMemory,
-            postgres: None,
-            #[cfg(feature = "test-containers")]
-            container: None,
-        })
+            // Enable WAL mode for better concurrent access
+            connection
+                .execute_unprepared("PRAGMA journal_mode=WAL;")
+                .await?;
+            connection
+                .execute_unprepared("PRAGMA busy_timeout=5000;")
+                .await?;
+
+            Ok(Self {
+                connection,
+                backend: TestDbBackend::SqliteMemory,
+                postgres: None,
+                #[cfg(all(feature = "test-containers", feature = "database-postgres"))]
+                container: None,
+            })
+        }
     }
 
     /// Create a new PostgreSQL test database and run migrations
@@ -303,14 +329,30 @@ impl TestDb {
     /// - `test-containers` feature enabled
     #[cfg(feature = "test-containers")]
     pub async fn new_postgres_container() -> Result<Self, DbErr> {
-        let container = postgres_container::PostgresContainer::start().await?;
-        let connection = Database::connect(&container.connection_url).await?;
-        Ok(Self {
-            connection,
-            backend: TestDbBackend::PostgresContainer,
-            postgres: None,
-            container: Some(Arc::new(container)),
-        })
+        #[cfg(not(feature = "database-postgres"))]
+        {
+            return Err(DbErr::Custom(
+                "PostgreSQL database driver is not enabled (enable the `database-postgres` or `database` feature)"
+                    .to_string(),
+            ));
+        }
+
+        #[cfg(feature = "database-postgres")]
+        {
+            let container = postgres_container::PostgresContainer::start().await?;
+            let connection = Database::connect(&container.connection_url)
+                .await
+                .map_err(|e| {
+                    let redacted = crate::database::redact_database_url(&container.connection_url);
+                    DbErr::Custom(e.to_string().replace(&container.connection_url, &redacted))
+                })?;
+            Ok(Self {
+                connection,
+                backend: TestDbBackend::PostgresContainer,
+                postgres: None,
+                container: Some(Arc::new(container)),
+            })
+        }
     }
 
     /// Create a new PostgreSQL test database in a container and run migrations.
@@ -334,55 +376,70 @@ impl TestDb {
         base_url: &str,
         template: Option<&str>,
     ) -> Result<Self, DbErr> {
-        template::sweep_test_dbs_once(base_url).await;
+        #[cfg(not(feature = "database-postgres"))]
+        {
+            let _ = (base_url, template);
+            return Err(DbErr::Custom(
+                "PostgreSQL database driver is not enabled (enable the `database-postgres` or `database` feature)"
+                    .to_string(),
+            ));
+        }
 
-        // Connect to the default postgres database to create a new test database
-        let admin_connection = template::connect_admin(base_url).await?;
+        #[cfg(feature = "database-postgres")]
+        {
+            template::sweep_test_dbs_once(base_url).await;
 
-        let counter = TEST_DB_COUNTER.fetch_add(1, Ordering::SeqCst);
-        let db_name = format!("test_db_{}_{}", std::process::id(), counter);
+            // Connect to the default postgres database to create a new test database
+            let admin_connection = template::connect_admin(base_url).await?;
 
-        // Create the test database with proper identifier quoting
-        let created = match template {
-            Some(template) => {
-                template::create_from_template(&admin_connection, &db_name, template).await
-            }
-            None => admin_connection
-                .execute_unprepared(&format!(
-                    "CREATE DATABASE \"{}\"",
-                    escape_identifier(&db_name)
+            let counter = TEST_DB_COUNTER.fetch_add(1, Ordering::SeqCst);
+            let db_name = format!("test_db_{}_{}", std::process::id(), counter);
+
+            // Create the test database with proper identifier quoting
+            let created = match template {
+                Some(template) => {
+                    template::create_from_template(&admin_connection, &db_name, template).await
+                }
+                None => admin_connection
+                    .execute_unprepared(&format!(
+                        "CREATE DATABASE \"{}\"",
+                        escape_identifier(&db_name)
+                    ))
+                    .await
+                    .map(|_| ()),
+            };
+            let closed = admin_connection.close().await;
+            created.map_err(|e| {
+                DbErr::Custom(format!(
+                    "Failed to create test database '{}': {}",
+                    db_name, e
                 ))
-                .await
-                .map(|_| ()),
-        };
-        let closed = admin_connection.close().await;
-        created.map_err(|e| {
-            DbErr::Custom(format!(
-                "Failed to create test database '{}': {}",
-                db_name, e
-            ))
-        })?;
-        closed.map_err(|e| DbErr::Custom(format!("Failed to close admin connection: {}", e)))?;
+            })?;
+            closed
+                .map_err(|e| DbErr::Custom(format!("Failed to close admin connection: {}", e)))?;
 
-        // Parse the base URL and replace the database name
-        let test_db_url = build_test_db_url(base_url, &db_name)?;
-        let connection = Database::connect(&test_db_url).await.map_err(|e| {
-            DbErr::Custom(format!(
-                "Failed to connect to test database '{}': {}",
-                db_name, e
-            ))
-        })?;
+            // Parse the base URL and replace the database name
+            let test_db_url = build_test_db_url(base_url, &db_name)?;
+            let connection = Database::connect(&test_db_url).await.map_err(|e| {
+                let redacted = crate::database::redact_database_url(&test_db_url);
+                let sanitized = e.to_string().replace(&test_db_url, &redacted);
+                DbErr::Custom(format!(
+                    "Failed to connect to test database '{}': {}",
+                    db_name, sanitized
+                ))
+            })?;
 
-        Ok(Self {
-            connection,
-            backend: TestDbBackend::Postgres,
-            postgres: Some(PostgresTestDatabase {
-                admin_url: base_url.to_string(),
-                db_name,
-            }),
-            #[cfg(feature = "test-containers")]
-            container: None,
-        })
+            Ok(Self {
+                connection,
+                backend: TestDbBackend::Postgres,
+                postgres: Some(PostgresTestDatabase {
+                    admin_url: base_url.to_string(),
+                    db_name,
+                }),
+                #[cfg(feature = "test-containers")]
+                container: None,
+            })
+        }
     }
 
     /// Close the connection and drop the per-test PostgreSQL database.
@@ -609,8 +666,13 @@ fn escape_identifier(identifier: &str) -> String {
 ///
 /// Uses proper URL parsing to handle edge cases like query parameters, ports, etc.
 fn build_test_db_url(base_url: &str, new_db_name: &str) -> Result<String, DbErr> {
-    let mut url = Url::parse(base_url)
-        .map_err(|e| DbErr::Custom(format!("Invalid database URL '{}': {}", base_url, e)))?;
+    let mut url = Url::parse(base_url).map_err(|e| {
+        DbErr::Custom(format!(
+            "Invalid database URL '{}': {}",
+            crate::database::redact_database_url(base_url),
+            e
+        ))
+    })?;
 
     // Get the path and replace the database name (last segment)
     let path = url.path();
@@ -649,4 +711,65 @@ macro_rules! test_db {
             .await
             .expect("Failed to create test database")
     }};
+}
+
+#[cfg(all(
+    test,
+    not(all(feature = "database-postgres", feature = "database-sqlite"))
+))]
+mod driver_guard_tests {
+    use super::*;
+
+    #[cfg(not(feature = "database-postgres"))]
+    #[tokio::test]
+    async fn postgres_test_helpers_reject_missing_driver_without_leaking_credentials() {
+        for url in [
+            "postgres://alice:test-pg-secret@db.internal:5432/postgres",
+            "postgres://alice@db.internal:5432/postgres?password=test-pg-secret",
+        ] {
+            let err = TestDb::new_with_postgres_url(url)
+                .await
+                .err()
+                .expect("Postgres TestDb should fail when database-postgres is disabled");
+            let msg = err.to_string();
+            assert!(!msg.contains("test-pg-secret"), "leaked password: {msg}");
+            assert!(!msg.contains("db.internal"), "leaked host/url: {msg}");
+            assert!(msg.contains("database-postgres"), "got: {msg}");
+
+            let sweep_err = TestDb::sweep_orphaned_postgres_databases(url)
+                .await
+                .err()
+                .expect("Postgres sweep should fail when database-postgres is disabled");
+            let sweep_msg = sweep_err.to_string();
+            assert!(
+                !sweep_msg.contains("test-pg-secret"),
+                "leaked password: {sweep_msg}"
+            );
+            assert!(sweep_msg.contains("database-postgres"), "got: {sweep_msg}");
+        }
+    }
+
+    #[cfg(all(feature = "test-containers", not(feature = "database-postgres")))]
+    #[tokio::test]
+    async fn postgres_container_helper_rejects_missing_driver_before_starting_docker() {
+        let err = TestDb::new_postgres_container()
+            .await
+            .err()
+            .expect("Postgres container TestDb should fail when database-postgres is disabled");
+        assert!(
+            err.to_string().contains("database-postgres"),
+            "got: {}",
+            err
+        );
+    }
+
+    #[cfg(not(feature = "database-sqlite"))]
+    #[tokio::test]
+    async fn sqlite_test_helpers_reject_missing_driver() {
+        let err = TestDb::new()
+            .await
+            .err()
+            .expect("SQLite TestDb should fail when database-sqlite is disabled");
+        assert!(err.to_string().contains("database-sqlite"), "got: {}", err);
+    }
 }

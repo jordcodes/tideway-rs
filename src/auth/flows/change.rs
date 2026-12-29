@@ -163,7 +163,7 @@ impl<S: PasswordChangeStore> PasswordChangeFlow<S> {
     /// - Too many current-password attempts were made for this user
     /// - The new password doesn't meet the policy
     /// - The user doesn't exist
-    #[cfg(feature = "auth")]
+    #[cfg(feature = "auth-core")]
     pub async fn change_password(
         &self,
         user_id: &str,
@@ -255,7 +255,7 @@ impl<S: PasswordChangeStore> PasswordChangeFlow<S> {
         Ok(())
     }
 
-    #[cfg(not(feature = "auth"))]
+    #[cfg(not(feature = "auth-core"))]
     pub async fn change_password(
         &self,
         _user_id: &str,

@@ -90,10 +90,13 @@ impl JwtAuthConfig {
 }
 
 fn validate_rsa_key_pair(private_pem: &[u8], public_pem: &[u8]) -> Result<()> {
+    crate::auth::jwt::ensure_jwt_crypto_provider();
     let encoding_key = EncodingKey::from_rsa_pem(private_pem)
         .map_err(|error| TidewayError::internal(format!("Invalid RSA private PEM: {error}")))?;
+    crate::auth::jwt::validate_rsa_encoding_key_bits(&encoding_key)?;
     let decoding_key = DecodingKey::from_rsa_pem(public_pem)
         .map_err(|error| TidewayError::internal(format!("Invalid RSA public PEM: {error}")))?;
+    crate::auth::jwt::validate_rsa_decoding_key_bits(&decoding_key)?;
     let token = encode(
         &Header::new(Algorithm::RS256),
         &serde_json::json!({ "tideway_key_pair_check": true }),

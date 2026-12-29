@@ -1,4 +1,4 @@
-#![cfg(all(feature = "auth", feature = "test-auth-bypass"))]
+#![cfg(all(feature = "auth-core", feature = "test-auth-bypass-core"))]
 
 use async_trait::async_trait;
 use axum::middleware::from_fn;

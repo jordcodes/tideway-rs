@@ -771,7 +771,7 @@ impl<S: SessionStore> SessionManager<S> {
 ///
 /// **Note:** This implementation is intended for testing only. Production
 /// implementations should use a database with proper indexing.
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub mod test {
     use super::*;
     use std::collections::{HashMap, HashSet};

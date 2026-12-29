@@ -1,5 +1,5 @@
 //! Runs the generated API key migration against SQLite and checks the store works on top of it.
-#![cfg(feature = "api-keys-seaorm")]
+#![cfg(feature = "api-keys-seaorm-core")]
 
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{Database, DatabaseConnection};

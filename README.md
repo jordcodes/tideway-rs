@@ -32,9 +32,14 @@ Feature flags are opt-in unless marked Default.
 | `feature-gate-errors` | — | — | — | Optional compile-time errors for missing features |
 | `feature-gate-warnings` | — | — | — | Optional warnings for missing features |
 | `macros` | `tideway-macros` / `openapi` | `docs/openapi.md` | `examples/api_macro_example.rs` | Default |
-| `database` | `database` | `docs/database_traits.md` | `examples/custom_database.rs` | Default (SeaORM) |
+| `database-core` | `database` | `docs/database_traits.md` | — | SeaORM database layer without a SQL driver (pair with `database-postgres` / `database-sqlite`) |
+| `database-postgres` | `database` | `docs/database_traits.md` | — | SeaORM PostgreSQL driver only (omits bundled SQLite / `libsqlite3-sys`) |
+| `database-sqlite` | `database` | `docs/database_traits.md` | — | SeaORM SQLite driver only |
+| `database` | `database` | `docs/database_traits.md` | `examples/custom_database.rs` | Default (SeaORM with both PostgreSQL and SQLite drivers) |
 | `database-sqlx` | `database` | `docs/database_traits.md` | — | Experimental placeholder only; not implemented yet |
-| `openapi` | `openapi` | `docs/openapi.md` | `examples/api_macro_example.rs` | Default |
+| `openapi-core` | `openapi` | `docs/openapi.md` | — | OpenAPI spec generation (`utoipa` + `utoipa-axum`) without embedded Swagger UI assets |
+| `openapi-swagger-ui` | `openapi` | `docs/openapi.md` | — | Embedded Swagger UI assets (`utoipa-swagger-ui`) |
+| `openapi` | `openapi` | `docs/openapi.md` | `examples/api_macro_example.rs` | Default (`openapi-core` + `openapi-swagger-ui`) |
 | `validation` | `validation` | `docs/validation.md` | `examples/validation_example.rs` | — |
 | `metrics` | `metrics` | `README.md#built-in-middleware` | `tests/it/metrics_integration_test.rs` | — |
 | `otel` | `observability::otel` | `docs/observability.md` | `tests/it/otel_export_test.rs` | OTLP trace export, enabled by `OTEL_EXPORTER_OTLP_ENDPOINT` |
@@ -48,21 +53,25 @@ Feature flags are opt-in unless marked Default.
 | `email` | `email` | `docs/email.md` | `examples/email_example.rs` | — |
 | `storage` | `storage` | `docs/storage.md` | `tests/it/storage_test.rs` | Local filesystem + in-memory, presigned uploads |
 | `storage-s3` | `storage` | `docs/storage.md` | `tests/it/storage_test.rs` | AWS S3, Cloudflare R2, S3-compatible |
-| `auth` | `auth` | `docs/auth.md` | `examples/seaorm_auth.rs` | — |
-| `auth-mfa` | `auth::mfa` | `docs/auth.md` | `examples/seaorm_auth.rs` | — |
+| `auth-core` | `auth` | `docs/auth.md` | — | Core auth without a JWT crypto backend; pair with `jwt-rust-crypto` or `jwt-aws-lc-rs` |
+| `jwt-aws-lc-rs` | `auth` | `docs/auth.md` | — | Selects `jsonwebtoken/aws_lc_rs` when auth is enabled (included by `auth`) |
+| `jwt-rust-crypto` | `auth` | `docs/auth.md` | — | Pure-Rust `jsonwebtoken/rust_crypto` backend (avoids compiling `aws-lc-sys`) |
+| `auth` | `auth` | `docs/auth.md` | `examples/seaorm_auth.rs` | `auth-core` + `jwt-aws-lc-rs` |
+| `auth-mfa` | `auth::mfa` | `docs/auth.md` | `examples/seaorm_auth.rs` | Includes `auth`; backend-neutral variant: `auth-mfa-core` |
 | `auth-breach` | `auth::breach` | `docs/auth.md` | — | — |
-| `auth-oauth` | `auth::oauth` | `docs/auth.md` | `tests/it/oauth_test.rs` | Google, GitHub, and OIDC social login |
-| `test-auth-bypass` | `auth` | `docs/auth.md` | `tests/it/auth_integration_test.rs` | Tests only |
+| `auth-oauth` | `auth::oauth` | `docs/auth.md` | `tests/it/oauth_test.rs` | Google, GitHub, and OIDC social login; backend-neutral variant: `auth-oauth-core` |
+| `test-auth-bypass` | `auth` | `docs/auth.md` | `tests/it/auth_integration_test.rs` | Tests only; backend-neutral variant: `test-auth-bypass-core` |
+| `api-keys-seaorm` | `auth::api_keys` | `docs/auth.md` | `tests/it/api_key_seaorm_test.rs` | Includes `auth` + `database`; trimmed variant: `api-keys-seaorm-core` |
 | `billing` | `billing` | `docs/billing.md` | — | — |
-| `billing-seaorm` | `billing` | `docs/billing.md` | — | — |
+| `billing-seaorm` | `billing` | `docs/billing.md` | — | Includes `database`; driver-neutral variant: `billing-seaorm-core` |
 | `credits` | `credits` | `docs/credits.md` | — | Provider-neutral in-memory/reference ledger |
-| `credits-seaorm` | `credits` | `docs/credits.md` | — | Atomic persistent ledger |
+| `credits-seaorm` | `credits` | `docs/credits.md` | — | Atomic persistent ledger (includes `database`; driver-neutral: `credits-seaorm-core`) |
 | `credits-stripe` | `credits` | `docs/credits.md` | — | Optional Stripe top-up adapter |
 | `test-billing` | `billing` | `docs/billing.md` | `tests/` | Tests only |
-| `organizations` | `organizations` | `docs/organizations.md` | — | — |
-| `organizations-seaorm` | `organizations` | `docs/organizations.md` | — | — |
-| `organizations-billing` | `organizations` | `docs/organizations.md` | — | — |
-| `test-organizations` | `organizations` | `docs/organizations.md` | `tests/` | Tests only |
+| `organizations` | `organizations` | `docs/organizations.md` | — | Includes `auth`; backend-neutral variant: `organizations-core` |
+| `organizations-seaorm` | `organizations` | `docs/organizations.md` | — | Includes `organizations` + `database`; trimmed variant: `organizations-seaorm-core` |
+| `organizations-billing` | `organizations` | `docs/organizations.md` | — | Includes `organizations` + `billing`; trimmed variant: `organizations-billing-core` |
+| `test-organizations` | `organizations` | `docs/organizations.md` | `tests/` | Tests only; backend-neutral variant: `test-organizations-core` |
 | `test-containers` | `testing` | `docs/testing.md` | `docs/testing.md` | Optional container-backed postgres for integration tests |
 | `admin` | `admin` | `docs/admin.md` | — | — |
 

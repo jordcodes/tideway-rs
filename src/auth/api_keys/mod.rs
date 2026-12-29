@@ -53,9 +53,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use subtle::ConstantTimeEq;
 
-#[cfg(feature = "api-keys-seaorm")]
+#[cfg(feature = "api-keys-seaorm-core")]
 mod sea_orm_store;
-#[cfg(feature = "api-keys-seaorm")]
+#[cfg(feature = "api-keys-seaorm-core")]
 pub use sea_orm_store::SeaOrmApiKeyStore;
 
 /// Default key prefix.
@@ -560,7 +560,7 @@ impl<S: ApiKeyStore> ApiKeyManager<S> {
     /// [`revoke_all`](Self::revoke_all) on behalf of a user.
     ///
     /// [`MembershipStore::can_manage_settings`]: crate::organizations::MembershipStore::can_manage_settings
-    #[cfg(feature = "organizations")]
+    #[cfg(feature = "organizations-core")]
     pub async fn authorize_management<M>(
         &self,
         memberships: &M,
@@ -820,7 +820,7 @@ where
 }
 
 /// In-memory store for testing.
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub mod test {
     use super::*;
     use std::collections::HashMap;
@@ -1063,7 +1063,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "organizations")]
+    #[cfg(feature = "organizations-core")]
     #[tokio::test]
     async fn only_members_who_manage_settings_may_manage_keys() {
         use crate::organizations::{

@@ -51,7 +51,7 @@ pub enum TidewayError {
     #[error(transparent)]
     Anyhow(#[from] anyhow::Error),
 
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     #[error("Database error: {0}")]
     Database(String),
 
@@ -199,7 +199,7 @@ impl IntoResponse for ErrorWithContext {
 ///
 /// This is used in OpenAPI documentation for error responses.
 #[derive(Serialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[cfg_attr(feature = "openapi-core", derive(utoipa::ToSchema))]
 pub struct ErrorResponse {
     error: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -406,7 +406,7 @@ impl TidewayError {
             Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMediaType(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::Internal(_) | Self::Anyhow(_) => StatusCode::INTERNAL_SERVER_ERROR,
-            #[cfg(feature = "database")]
+            #[cfg(feature = "database-core")]
             Self::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::ServiceUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
@@ -443,7 +443,7 @@ impl TidewayError {
             Self::Anyhow(_) => "Internal server error".to_string(),
             Self::ServiceUnavailable(_) => "Service unavailable".to_string(),
 
-            #[cfg(feature = "database")]
+            #[cfg(feature = "database-core")]
             Self::Database(_) => "Database error".to_string(),
 
             #[cfg(feature = "billing")]
@@ -566,7 +566,7 @@ impl From<validator::ValidationErrors> for TidewayError {
     }
 }
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 impl From<sea_orm::DbErr> for TidewayError {
     fn from(err: sea_orm::DbErr) -> Self {
         match &err {
@@ -684,7 +684,7 @@ mod tests {
         assert_eq!(err.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     #[test]
     fn test_database_error_status_code() {
         let err = TidewayError::Database("Connection failed".to_string());
@@ -1200,7 +1200,7 @@ mod tests {
         assert_eq!(err.safe_message(), "Internal server error");
     }
 
-    #[cfg(feature = "database")]
+    #[cfg(feature = "database-core")]
     #[test]
     fn test_safe_message_database_errors_hidden() {
         let err =

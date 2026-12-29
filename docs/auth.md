@@ -27,6 +27,38 @@ Enable the auth features in your `Cargo.toml`:
 tideway = { version = "0.9.1", features = ["auth", "auth-mfa"] }
 ```
 
+### Selecting a JWT Crypto Backend
+
+By default, `auth` (and the standard sub-features `auth-mfa`, `auth-oauth`, `organizations`,
+`api-keys-seaorm`, `test-auth-bypass`) enable `jsonwebtoken` with the `aws_lc_rs` backend
+(`jwt-aws-lc-rs`).
+
+If you want to avoid compiling `aws-lc-sys` (for example, to cut cold compile times when the
+rest of your stack already uses `ring`), disable default features and pair `auth-core` and any
+`-core` auth sub-features (`auth-mfa-core`, `auth-oauth-core`, `organizations-core`,
+`api-keys-seaorm-core`, `test-auth-bypass-core`) with `jwt-rust-crypto`:
+
+```toml
+[dependencies]
+tideway = { version = "0.9.1", default-features = false, features = ["auth-core", "jwt-rust-crypto", "auth-mfa-core"] }
+```
+
+Notes and trade-offs:
+
+- **Algorithms**: Both `jsonwebtoken/aws_lc_rs` and `jsonwebtoken/rust_crypto` implement
+  HS256/384/512, RS256/384/512, PS256/384/512, ES256/384, and EdDSA. Tideway's built-in
+  `JwtVerifier` / `JwtIssuer` support HS256, RS256 PEM, and RSA JWKS; Tideway enforces the
+  RFC 7518 §3.3 2048-bit RSA minimum (up to 8192 bits) uniformly across both backends. Note
+  that `rsa` 0.9 (used by `jwt-rust-crypto`) caps RSA key sizes at 4096 bits by default and
+  carries RUSTSEC-2023-0071 (which affects RSA PKCS#1 v1.5 decryption, not JWT signing or
+  signature verification, but may surface in `cargo audit`).
+- **Provider initialization order**: If you use bare `auth-core` with a custom provider, or if
+  another dependency in your workspace enables the alternate `jsonwebtoken` backend directly,
+  call `jsonwebtoken::crypto::CryptoProvider::install_default()` once at process startup before
+  any JWT operations or Tideway JWT constructors. When both `jwt-aws-lc-rs` and
+  `jwt-rust-crypto` are enabled on Tideway, Tideway installs `aws_lc` lazily if no provider was
+  already installed.
+
 ### Basic Login Flow
 
 ```rust

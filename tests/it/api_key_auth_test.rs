@@ -1,4 +1,4 @@
-#![cfg(all(feature = "auth", feature = "test-auth-bypass"))]
+#![cfg(all(feature = "auth-core", feature = "test-auth-bypass-core"))]
 
 //! End-to-end checks that protected routes accept organization API keys
 //! alongside JWT-authenticated users.

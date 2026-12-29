@@ -65,14 +65,14 @@
 //! ```
 
 mod app;
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 mod database;
 mod fixtures;
 mod host;
 mod scenario;
 
 pub use app::{AuthTestApp, TestApp};
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 pub use database::{TestDb, TestDbBackend, TestDbConfig};
 pub use fixtures::{TestFactory, TestUser, fake};
 pub use host::{

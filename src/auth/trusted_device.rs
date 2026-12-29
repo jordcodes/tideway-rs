@@ -570,7 +570,7 @@ fn truncate_string(s: &str, max_len: usize) -> String {
 }
 
 /// In-memory store for testing.
-#[cfg(any(test, feature = "test-auth-bypass"))]
+#[cfg(any(test, feature = "test-auth-bypass-core"))]
 pub mod test {
     use super::*;
     use std::collections::HashMap;

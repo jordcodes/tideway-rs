@@ -52,18 +52,28 @@ const ADVANCED_PRESET_OPTIONS: [&str; 4] = [
 
 const SUPPORTED_TIDEWAY_FEATURES: &[&str] = &[
     "admin",
+    "api-keys-seaorm",
+    "api-keys-seaorm-core",
     "auth",
     "auth-breach",
+    "auth-core",
     "auth-mfa",
+    "auth-mfa-core",
     "auth-oauth",
+    "auth-oauth-core",
     "billing",
     "billing-seaorm",
+    "billing-seaorm-core",
     "credits",
     "credits-seaorm",
+    "credits-seaorm-core",
     "credits-stripe",
     "cache",
     "cache-redis",
     "database",
+    "database-core",
+    "database-postgres",
+    "database-sqlite",
     "database-sqlx",
     "default",
     "email",
@@ -71,22 +81,39 @@ const SUPPORTED_TIDEWAY_FEATURES: &[&str] = &[
     "feature-gate-warnings",
     "jobs",
     "jobs-redis",
+    "jwt-aws-lc-rs",
+    "jwt-rust-crypto",
     "macros",
     "metrics",
     "openapi",
+    "openapi-core",
+    "openapi-swagger-ui",
     "organizations",
     "organizations-billing",
+    "organizations-billing-core",
+    "organizations-core",
     "organizations-seaorm",
+    "organizations-seaorm-core",
     "otel",
     "sentry",
     "sessions",
+    "storage",
+    "storage-s3",
     "test-auth-bypass",
+    "test-auth-bypass-core",
     "test-billing",
     "test-containers",
     "test-organizations",
+    "test-organizations-core",
     "validation",
     "websocket",
 ];
+
+fn features_enable(features: &BTreeSet<String>, canonical: &str) -> bool {
+    features
+        .iter()
+        .any(|feature| super::tideway_feature_satisfies(feature, canonical))
+}
 
 /// Run the new command
 pub fn run(args: NewArgs) -> Result<()> {
@@ -133,10 +160,10 @@ pub fn run_with_runtime(mut args: NewArgs, runtime: CommandRuntime) -> Result<()
     let project_name_pascal = to_pascal_case(&project_name);
     let features = normalize_features(&args.features);
     validate_features(&features)?;
-    let has_auth_feature = features.contains("auth");
-    let has_auth_mfa_feature = features.contains("auth-mfa");
-    let has_database_feature = features.contains("database");
-    let has_openapi_feature = features.contains("openapi");
+    let has_auth_feature = features_enable(&features, "auth");
+    let has_auth_mfa_feature = features_enable(&features, "auth-mfa");
+    let has_database_feature = features_enable(&features, "database");
+    let has_openapi_feature = features_enable(&features, "openapi");
     let has_tideway_features = !features.is_empty();
     let starter_database = starter_database_for(&args);
 
@@ -187,7 +214,7 @@ pub fn run_with_runtime(mut args: NewArgs, runtime: CommandRuntime) -> Result<()
         has_auth_feature,
         has_auth_mfa_feature,
         has_database_feature,
-        has_billing_feature: features.contains("billing"),
+        has_billing_feature: features_enable(&features, "billing"),
         has_openapi_feature,
         has_otel_feature: features.contains("otel"),
         has_sentry_feature: features.contains("sentry"),
@@ -305,12 +332,12 @@ fn scaffold_files(
     is_backend_scaffold: bool,
 ) -> Result<()> {
     let normalized_features = normalize_features(&args.features);
-    let has_auth_feature = normalized_features.contains("auth");
-    let has_auth_mfa_feature = normalized_features.contains("auth-mfa");
-    let has_database_feature = normalized_features.contains("database");
-    let has_openapi_feature = normalized_features.contains("openapi");
-    let has_database_auth = has_auth_feature && normalized_features.contains("database");
-    let has_credits_store = normalized_features.contains("credits-seaorm");
+    let has_auth_feature = features_enable(&normalized_features, "auth");
+    let has_auth_mfa_feature = features_enable(&normalized_features, "auth-mfa");
+    let has_database_feature = features_enable(&normalized_features, "database");
+    let has_openapi_feature = features_enable(&normalized_features, "openapi");
+    let has_database_auth = has_auth_feature && has_database_feature;
+    let has_credits_store = features_enable(&normalized_features, "credits-seaorm");
 
     write_file_with_force_or_error_default(
         &target_dir.join("Cargo.toml"),
@@ -556,9 +583,9 @@ fn planned_files_for(
 fn expected_files_for(args: &NewArgs, backend_preset: Option<&BackendPreset>) -> Vec<String> {
     let needs_env = needs_env_from_args(args);
     let normalized_features = normalize_features(&args.features);
-    let has_auth_feature = normalized_features.contains("auth");
-    let has_database_feature = normalized_features.contains("database");
-    let has_database_auth = has_auth_feature && normalized_features.contains("database");
+    let has_auth_feature = features_enable(&normalized_features, "auth");
+    let has_database_feature = features_enable(&normalized_features, "database");
+    let has_database_auth = has_auth_feature && has_database_feature;
     let mut files = vec!["Cargo.toml".to_string()];
 
     if let Some(backend_preset) = backend_preset {
@@ -574,7 +601,7 @@ fn expected_files_for(args: &NewArgs, backend_preset: Option<&BackendPreset>) ->
         files.push("src/main.rs".to_string());
         files.push("src/routes/mod.rs".to_string());
 
-        if normalized_features.contains("openapi") {
+        if features_enable(&normalized_features, "openapi") {
             files.push("src/openapi_docs.rs".to_string());
         }
 
@@ -619,7 +646,7 @@ fn expected_files_for(args: &NewArgs, backend_preset: Option<&BackendPreset>) ->
         files.push("migration/src/lib.rs".to_string());
         files.push("migration/src/main.rs".to_string());
         files.push("src/entities/mod.rs".to_string());
-        if normalized_features.contains("credits-seaorm") {
+        if features_enable(&normalized_features, "credits-seaorm") {
             files.push("migration/src/m013_create_credit_ledger.rs".to_string());
             files.push("migration/src/m015_add_credit_revocation.rs".to_string());
         }
@@ -633,14 +660,14 @@ fn expected_files_for(args: &NewArgs, backend_preset: Option<&BackendPreset>) ->
         files.push("migration/src/m001_create_users.rs".to_string());
         files.push("migration/src/m002_create_refresh_token_families.rs".to_string());
         files.push("migration/src/m003_create_auth_tokens.rs".to_string());
-        if normalized_features.contains("auth-mfa") {
+        if features_enable(&normalized_features, "auth-mfa") {
             files.push("src/entities/mfa_backup_code.rs".to_string());
             files.push("migration/src/m004_create_mfa.rs".to_string());
         }
     }
 
     if matches!(args.preset, Some(NewPreset::Api)) {
-        let todo_migration = if normalized_features.contains("auth-mfa") {
+        let todo_migration = if features_enable(&normalized_features, "auth-mfa") {
             "migration/src/m005_create_todos.rs"
         } else {
             "migration/src/m004_create_todos.rs"
@@ -691,7 +718,7 @@ fn wizard_resource_expected_files(
         }
     }
 
-    if normalize_features(&args.features).contains("openapi") {
+    if features_enable(&normalize_features(&args.features), "openapi") {
         append_unique_file(&mut files, "src/openapi_docs.rs".to_string());
     }
 
@@ -1491,10 +1518,17 @@ fn ensure_dependency_inline(deps: &mut Table, name: &str, version: &str, feature
 
 fn needs_env_from_args(args: &NewArgs) -> bool {
     let features = normalize_features(&args.features);
-    features.contains("auth") || features.contains("database") || args.with_config || args.with_env
+    features_enable(&features, "auth")
+        || features_enable(&features, "database")
+        || args.with_config
+        || args.with_env
 }
 
 fn starter_database_for(args: &NewArgs) -> &'static str {
+    let features = normalize_features(&args.features);
+    if features.contains("database-sqlite") && !features.contains("database-postgres") {
+        return "sqlite";
+    }
     match args.preset {
         Some(NewPreset::Api) if !args.with_docker => "sqlite",
         _ => "postgres",
@@ -1525,7 +1559,7 @@ fn should_default_to_api_preset(args: &NewArgs) -> bool {
 /// lifecycle emails, delivered by background job workers.
 fn add_starter_lifecycle_email_features(features: &mut Vec<String>) {
     let normalized = normalize_features(features);
-    if !(normalized.contains("auth") && normalized.contains("database")) {
+    if !(features_enable(&normalized, "auth") && features_enable(&normalized, "database")) {
         return;
     }
     for feature in ["email", "jobs"] {
@@ -1691,7 +1725,7 @@ fn prompt_for_options(args: &mut NewArgs) -> Result<WizardOptions> {
             .interact_text()
             .map_err(|e| anyhow!("Prompt failed: {}", e))?;
 
-        let has_database_feature = normalize_features(&args.features).contains("database");
+        let has_database_feature = features_enable(&normalize_features(&args.features), "database");
         let db = Confirm::with_theme(&theme)
             .with_prompt("Use database-backed CRUD?")
             .default(has_database_feature)

@@ -1,13 +1,147 @@
 use crate::auth::jwt_issuer::{AccessTokenClaims, TokenType};
 use crate::error::{Result, TidewayError};
 use futures::StreamExt;
-use jsonwebtoken::{Algorithm, DecodingKey, TokenData, Validation, decode, decode_header};
+use jsonwebtoken::{
+    Algorithm, DecodingKey, EncodingKey, TokenData, Validation, decode, decode_header,
+};
 use reqwest::Client;
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::{Mutex, RwLock};
+
+/// Minimum RSA modulus size in bits (RFC 7518 §3.3).
+pub(crate) const MIN_RSA_MODULUS_BITS: usize = 2048;
+/// Maximum RSA modulus size in bits (matches `aws-lc-rs` verifier limits).
+pub(crate) const MAX_RSA_MODULUS_BITS: usize = 8192;
+
+fn modulus_bit_len(be_bytes: &[u8]) -> usize {
+    let trimmed = match be_bytes.iter().position(|&b| b != 0) {
+        Some(idx) => &be_bytes[idx..],
+        None => return 0,
+    };
+    (trimmed.len() - 1) * 8 + (8 - trimmed[0].leading_zeros() as usize)
+}
+
+fn check_rsa_modulus_bits(bits: usize) -> Result<usize> {
+    if bits < MIN_RSA_MODULUS_BITS {
+        return Err(TidewayError::internal(format!(
+            "RSA key modulus must be at least {MIN_RSA_MODULUS_BITS} bits (got {bits} bits)"
+        )));
+    }
+    if bits > MAX_RSA_MODULUS_BITS {
+        return Err(TidewayError::internal(format!(
+            "RSA key modulus must be at most {MAX_RSA_MODULUS_BITS} bits (got {bits} bits)"
+        )));
+    }
+    Ok(bits)
+}
+
+fn read_der_tlv(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let &tag = input.first()?;
+    let &first_len = input.get(1)?;
+    let (len, header_len) = if first_len < 0x80 {
+        (first_len as usize, 2usize)
+    } else {
+        let num_octets = (first_len & 0x7f) as usize;
+        if num_octets == 0 || num_octets > 4 {
+            return None;
+        }
+        let len_bytes = input.get(2..2 + num_octets)?;
+        let mut len = 0usize;
+        for &byte in len_bytes {
+            len = (len << 8) | (byte as usize);
+        }
+        (len, 2 + num_octets)
+    };
+    let rest = input.get(header_len..)?;
+    let value = rest.get(..len)?;
+    let tail = rest.get(len..)?;
+    Some((tag, value, tail))
+}
+
+fn positive_der_integer(bytes: &[u8]) -> Option<&[u8]> {
+    if bytes.is_empty() || (bytes[0] & 0x80) != 0 {
+        return None;
+    }
+    Some(bytes)
+}
+
+/// Extract the modulus from normalized PKCS#1 `RSAPublicKey` DER
+/// (`SEQUENCE { modulus INTEGER, publicExponent INTEGER }`), which is the format
+/// `jsonwebtoken::DecodingKey::from_rsa_pem` produces for PKCS#1, SPKI, and X.509 certificates.
+fn extract_pkcs1_public_modulus(der: &[u8]) -> Option<&[u8]> {
+    let (tag, seq, tail) = read_der_tlv(der)?;
+    if tag != 0x30 || !tail.is_empty() {
+        return None;
+    }
+    let (n_tag, n_val, _) = read_der_tlv(seq)?;
+    if n_tag != 0x02 {
+        return None;
+    }
+    positive_der_integer(n_val)
+}
+
+/// Extract the modulus from normalized PKCS#1 `RSAPrivateKey` DER
+/// (`SEQUENCE { version INTEGER, modulus INTEGER, ... }`), which is the format
+/// `jsonwebtoken::EncodingKey::from_rsa_pem` produces for PKCS#1 and PKCS#8 keys.
+fn extract_pkcs1_private_modulus(der: &[u8]) -> Option<&[u8]> {
+    let (tag, seq, tail) = read_der_tlv(der)?;
+    if tag != 0x30 || !tail.is_empty() {
+        return None;
+    }
+    let (ver_tag, _, rest) = read_der_tlv(seq)?;
+    if ver_tag != 0x02 {
+        return None;
+    }
+    let (n_tag, n_val, _) = read_der_tlv(rest)?;
+    if n_tag != 0x02 {
+        return None;
+    }
+    positive_der_integer(n_val)
+}
+
+pub(crate) fn validate_rsa_decoding_key_bits(key: &DecodingKey) -> Result<usize> {
+    let modulus = match key.kind() {
+        jsonwebtoken::DecodingKeyKind::SecretOrDer(der) => extract_pkcs1_public_modulus(der)
+            .ok_or_else(|| TidewayError::internal("Invalid RSA public key DER structure"))?,
+        jsonwebtoken::DecodingKeyKind::RsaModulusExponent { n, .. } => n.as_slice(),
+    };
+    check_rsa_modulus_bits(modulus_bit_len(modulus))
+}
+
+pub(crate) fn validate_rsa_encoding_key_bits(key: &EncodingKey) -> Result<usize> {
+    let modulus = extract_pkcs1_private_modulus(key.inner())
+        .ok_or_else(|| TidewayError::internal("Invalid RSA private key DER structure"))?;
+    check_rsa_modulus_bits(modulus_bit_len(modulus))
+}
+
+/// Ensure `jsonwebtoken` has a process-level crypto provider installed.
+///
+/// `jsonwebtoken 10` panics at runtime if both `aws_lc_rs` and `rust_crypto` are
+/// enabled via Cargo feature unification (for example under `--all-features` or
+/// when another workspace crate enables the alternate backend) without an explicit
+/// `CryptoProvider::install_default()`.
+///
+/// Calling `install_default()` is a no-op if the application already installed a
+/// custom provider, so caller-configured providers are always preserved.
+pub(crate) fn ensure_jwt_crypto_provider() {
+    #[cfg(feature = "jwt-aws-lc-rs")]
+    {
+        static INIT: std::sync::Once = std::sync::Once::new();
+        INIT.call_once(|| {
+            let _ = jsonwebtoken::crypto::aws_lc::DEFAULT_PROVIDER.install_default();
+        });
+    }
+    #[cfg(all(feature = "jwt-rust-crypto", not(feature = "jwt-aws-lc-rs")))]
+    {
+        static INIT: std::sync::Once = std::sync::Once::new();
+        INIT.call_once(|| {
+            let _ = jsonwebtoken::crypto::rust_crypto::DEFAULT_PROVIDER.install_default();
+        });
+    }
+}
 
 /// Reusable HTTP client and safety policy for JWKS retrieval.
 #[derive(Clone)]
@@ -199,6 +333,10 @@ fn build_decoding_keys(set: &JwkSet) -> Result<HashMap<String, DecodingKey>> {
                 continue;
             }
         };
+        if let Err(error) = validate_rsa_decoding_key_bits(&key) {
+            tracing::warn!(kid = ?jwk.kid, error = %error, "Skipping JWK with unsupported RSA key size");
+            continue;
+        }
         decoding_keys.entry(kid.clone()).or_insert(key);
     }
     if !set.keys.is_empty() && decoding_keys.is_empty() {
@@ -268,6 +406,7 @@ impl<C: DeserializeOwned + Clone> JwtVerifier<C> {
         decoding_key: Option<DecodingKey>,
         validation: Validation,
     ) -> Self {
+        ensure_jwt_crypto_provider();
         Self {
             jwks: Arc::new(RwLock::new(jwks)),
             jwks_url,
@@ -389,6 +528,7 @@ impl<C: DeserializeOwned + Clone> JwtVerifier<C> {
     pub fn from_rsa_pem(pem: &[u8]) -> Result<Self> {
         let decoding_key = DecodingKey::from_rsa_pem(pem)
             .map_err(|e| TidewayError::internal(format!("Invalid RSA PEM: {}", e)))?;
+        validate_rsa_decoding_key_bits(&decoding_key)?;
 
         let mut validation = Validation::new(Algorithm::RS256);
         validation.validate_exp = true;
@@ -541,6 +681,7 @@ impl<C: DeserializeOwned + Clone> JwtVerifier<C> {
     /// If issuer or audience validation is not configured, a warning will be logged once.
     /// For production use, always configure both using [`Self::set_issuer`] and [`Self::set_audience`].
     pub async fn verify(&self, token: &str) -> Result<TokenData<C>> {
+        ensure_jwt_crypto_provider();
         // Warn ONCE if issuer/audience validation is not configured
         // Uses OnceLock to prevent log spam in high-traffic applications
         if !self.issuer_configured || !self.audience_configured {

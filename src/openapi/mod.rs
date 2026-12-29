@@ -7,9 +7,9 @@ pub mod config;
 
 pub use config::{OpenApiConfig, OpenApiVisibility};
 
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 use axum::{Json, Router, routing::get};
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-swagger-ui")]
 use utoipa_swagger_ui::SwaggerUi;
 
 /// Tag that marks an operation as internal for [`OpenApiVisibility`] filtering.
@@ -18,14 +18,27 @@ pub const INTERNAL_TAG: &str = "internal";
 /// Create a router with Swagger UI and OpenAPI spec endpoints
 ///
 /// The served document is filtered by `config.visibility` first.
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 pub fn create_openapi_router(openapi: utoipa::openapi::OpenApi, config: &OpenApiConfig) -> Router {
     let openapi = filter_openapi(openapi, &config.visibility);
     let mut router = Router::new();
 
+    #[cfg(feature = "openapi-swagger-ui")]
+    let mount_swagger_ui = config.swagger_ui;
+    #[cfg(not(feature = "openapi-swagger-ui"))]
+    let mount_swagger_ui = {
+        if config.swagger_ui {
+            tracing::warn!(
+                path = config.swagger_ui_path,
+                "Swagger UI requested in OpenApiConfig, but the `openapi-swagger-ui` feature is not enabled"
+            );
+        }
+        false
+    };
+
     // Swagger UI already serves the configured spec URL via `.url(...)`, so only
     // mount a separate JSON route when the spec is requested without Swagger UI.
-    if config.serve_spec && !config.swagger_ui {
+    if config.serve_spec && !mount_swagger_ui {
         let openapi_clone = openapi.clone();
         let spec_path = config.spec_path.clone();
 
@@ -38,7 +51,8 @@ pub fn create_openapi_router(openapi: utoipa::openapi::OpenApi, config: &OpenApi
     }
 
     // Add Swagger UI if enabled
-    if config.swagger_ui {
+    #[cfg(feature = "openapi-swagger-ui")]
+    if mount_swagger_ui {
         let swagger_ui =
             SwaggerUi::new(config.swagger_ui_path.clone()).url(config.spec_path.clone(), openapi);
 
@@ -55,7 +69,7 @@ pub fn create_openapi_router(openapi: utoipa::openapi::OpenApi, config: &OpenApi
 /// [`OpenApiVisibility::PublicOnly`] drops operations tagged [`INTERNAL_TAG`] (case-insensitive),
 /// [`OpenApiVisibility::InternalOnly`] keeps only those, and [`OpenApiVisibility::All`] returns the
 /// document unchanged. Paths left without operations are removed.
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 #[must_use]
 pub fn filter_openapi(
     mut openapi: utoipa::openapi::OpenApi,
@@ -115,7 +129,7 @@ pub fn filter_openapi(
 /// Merge multiple OpenAPI specs into one.
 ///
 /// This is useful when you define smaller `#[derive(OpenApi)]` docs per module.
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 pub fn merge_openapi(mut docs: Vec<utoipa::openapi::OpenApi>) -> utoipa::openapi::OpenApi {
     let mut iter = docs.drain(..);
     let Some(mut openapi) = iter.next() else {
@@ -292,7 +306,7 @@ mod tests {
 }
 
 /// Helper macro to reduce boilerplate for common response patterns
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 #[macro_export]
 macro_rules! openapi_path {
     (
@@ -325,7 +339,7 @@ macro_rules! openapi_path {
 /// ```ignore
 /// tideway::openapi_doc!(pub(crate) UsersDoc, paths(crate::routes::users::list_users));
 /// ```
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 #[macro_export]
 macro_rules! openapi_doc {
     ($vis:vis $name:ident, $($openapi:tt)+) => {
@@ -346,7 +360,7 @@ macro_rules! openapi_doc {
 /// ```ignore
 /// tideway::openapi_components!(pub(crate) ComponentsDoc, schemas(Foo, Bar));
 /// ```
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 #[macro_export]
 macro_rules! openapi_components {
     ($vis:vis $name:ident, schemas($($schema:ty),+ $(,)?), modifiers($($modifier:tt)+)) => {
@@ -377,7 +391,7 @@ macro_rules! openapi_components {
 /// ```ignore
 /// let openapi = tideway::openapi_merge!(AuthDoc, BillingDoc, AdminDoc);
 /// ```
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 #[macro_export]
 macro_rules! openapi_merge {
     ($first:ty $(, $rest:ty)* $(,)?) => {{
@@ -394,7 +408,7 @@ macro_rules! openapi_merge {
 /// ```ignore
 /// let openapi = tideway::openapi_merge_module!(openapi_docs, UsersDoc, BillingDoc);
 /// ```
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 #[macro_export]
 macro_rules! openapi_merge_module {
     ($module:ident, $first:ident $(, $rest:ident)* $(,)?) => {

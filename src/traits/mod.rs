@@ -4,7 +4,7 @@
 //! for database connections, caching, session management, background jobs, and email.
 
 #[allow(async_fn_in_trait)] // async_trait macro handles Send/Sync bounds properly
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 pub mod database;
 
 #[cfg(feature = "cache")]

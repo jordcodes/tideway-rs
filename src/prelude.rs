@@ -25,7 +25,7 @@ pub use crate::{module, register_modules, register_optional_modules};
 #[cfg(feature = "cache")]
 pub use crate::{Cache, CacheExt};
 
-#[cfg(feature = "database")]
+#[cfg(feature = "database-core")]
 pub use crate::{DatabaseConnection as DatabaseConnectionTrait, DatabasePool, SeaOrmPool};
 
 #[cfg(feature = "email")]

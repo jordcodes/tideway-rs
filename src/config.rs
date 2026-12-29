@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 
-#[cfg(feature = "openapi")]
+#[cfg(feature = "openapi-core")]
 use crate::openapi::OpenApiConfig;
 
 use crate::compression::CompressionConfig;
@@ -28,7 +28,7 @@ pub struct Config {
     pub cors: CorsConfig,
     pub rate_limit: RateLimitConfig,
     pub dev: DevConfig,
-    #[cfg(feature = "openapi")]
+    #[cfg(feature = "openapi-core")]
     #[serde(skip)]
     pub openapi: OpenApiConfig,
     #[cfg(feature = "metrics")]
@@ -71,7 +71,7 @@ impl Default for Config {
             cors: CorsConfig::default(),
             rate_limit: RateLimitConfig::default(),
             dev: DevConfig::default(),
-            #[cfg(feature = "openapi")]
+            #[cfg(feature = "openapi-core")]
             openapi: OpenApiConfig::default(),
             #[cfg(feature = "metrics")]
             metrics: crate::metrics::MetricsConfig::default(),
@@ -287,7 +287,7 @@ impl ConfigBuilder {
         self.config.request_logging = self.config.request_logging.with_env();
 
         // Load OpenAPI config
-        #[cfg(feature = "openapi")]
+        #[cfg(feature = "openapi-core")]
         {
             self.config.openapi = self.config.openapi.with_env();
         }
