@@ -9,6 +9,63 @@ Release owners: copy a short DX gate summary into the release notes and use `doc
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-29
+
+Tideway 0.9.2 adds backwards-compatible, granular Cargo features so downstream consumers (such as
+PostgreSQL-only SaaS APIs) can opt out of `aws-lc-sys`, bundled SQLite (`libsqlite3-sys`),
+`sea-orm-migration`'s CLI (`clap`/`sea-orm-cli`), and vendored Swagger UI assets without breaking
+existing default-feature or granular callers. `cargo semver-checks` against 0.9.1 finds no
+breaking API changes, so `cargo update -p tideway` picks it up in `^0.9` apps.
+
+### Added
+
+- **Selectable JWT crypto backend (`jsonwebtoken >= 10.3`)**: added weak backend features
+  `jwt-aws-lc-rs` and `jwt-rust-crypto`, plus backend-neutral `auth-core`, `auth-mfa-core`,
+  `auth-oauth-core`, `organizations-core`, `organizations-billing-core`, `test-auth-bypass-core`,
+  `test-organizations-core`, and `api-keys-seaorm-core`. Existing `auth` and auth sub-features
+  retain `jwt-aws-lc-rs` for backwards compatibility.
+- **PostgreSQL / SQLite driver split**: added `database-core`, `database-postgres` (forwarding
+  PostgreSQL drivers to `sea-orm`, `sea-orm-migration`, and optional `sqlx`), and
+  `database-sqlite`, plus driver-neutral `billing-seaorm-core`, `credits-seaorm-core`,
+  `organizations-seaorm-core`, and `api-keys-seaorm-core`. Existing `database`, `database-sqlx`,
+  and `*-seaorm` store features keep both drivers for backwards compatibility.
+- **Granular OpenAPI features**: added `openapi-core` (`utoipa` + `utoipa-axum`) and
+  `openapi-swagger-ui` (vendored Swagger UI assets). Existing `openapi` continues enabling both.
+
+### Changed
+
+- Set `default-features = false` on `sea-orm-migration`, dropping its `cli` feature (`clap`,
+  `sea-orm-cli`) from all builds including `default` (Tideway only uses `MigratorTrait`).
+- Raised the minimum `jsonwebtoken` version requirement to `10.3` for public `CryptoProvider`
+  module support.
+- Lazily install a `jsonwebtoken` `CryptoProvider` when multiple backends are unified in a
+  workspace (such as `--all-features`), preserving any caller-installed
+  `CryptoProvider::install_default()`.
+
+### Security
+
+- Enforced RFC 7518 §3.3 RSA modulus bounds (2048–8192 bits) uniformly across both JWT backends
+  for `JwtIssuer`, `JwtVerifier::from_rsa_pem`, `JwtAuthConfig::with_rsa_key_pair`,
+  `TokenRefreshFlow::with_rsa_public_key` (including PKCS#1, SPKI, PKCS#8, and X.509
+  certificates), and JWKS keys.
+- Guarded disabled database drivers up front in `DatabaseConnection::connect`, `TestDb` (SQLite,
+  PostgreSQL, and `test-containers` Docker helpers), and `template::connect_admin` with
+  credential-free diagnostics.
+- Hardened `redact_database_url` to also strip sensitive query parameters (such as
+  `?password=...`) and return a fixed `[REDACTED_DATABASE_URL]` marker for unparseable URLs.
+
+## [tideway-cli 0.9.2] - 2026-12-29
+
+### Changed
+
+- Updated `tideway new`, `tideway dev`, `tideway doctor`, `tideway migrate`, and `tideway
+  resource` to recognize the new granular Tideway feature flags (`database-postgres`,
+  `database-sqlite`, `database-core`, `auth-core`, `jwt-rust-crypto`, `jwt-aws-lc-rs`,
+  `openapi-core`, `openapi-swagger-ui`, and `*-core` sub-features), and scaffold new apps against
+  Tideway 0.9.2.
+- Scoped `tideway dev` Swagger UI URL output to apps with `openapi` / `openapi-swagger-ui` (not
+  `openapi-core`).
+
 ## [0.9.1] - 2026-12-21
 
 Tideway 0.9.1 ships the fixes from the November 2026 security review. It removes and changes no

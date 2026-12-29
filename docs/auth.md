@@ -24,7 +24,7 @@ Enable the auth features in your `Cargo.toml`:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", features = ["auth", "auth-mfa"] }
+tideway = { version = "0.9.2", features = ["auth", "auth-mfa"] }
 ```
 
 ### Selecting a JWT Crypto Backend
@@ -40,7 +40,7 @@ rest of your stack already uses `ring`), disable default features and pair `auth
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", default-features = false, features = ["auth-core", "jwt-rust-crypto", "auth-mfa-core"] }
+tideway = { version = "0.9.2", default-features = false, features = ["auth-core", "jwt-rust-crypto", "auth-mfa-core"] }
 ```
 
 Notes and trade-offs:
@@ -50,8 +50,10 @@ Notes and trade-offs:
   `JwtVerifier` / `JwtIssuer` support HS256, RS256 PEM, and RSA JWKS; Tideway enforces the
   RFC 7518 §3.3 2048-bit RSA minimum (up to 8192 bits) uniformly across both backends. Note
   that `rsa` 0.9 (used by `jwt-rust-crypto`) caps RSA key sizes at 4096 bits by default and
-  carries RUSTSEC-2023-0071 (which affects RSA PKCS#1 v1.5 decryption, not JWT signing or
-  signature verification, but may surface in `cargo audit`).
+  `jsonwebtoken/rust_crypto`'s RustCrypto dependencies currently surface `RUSTSEC-2023-0071`
+  (`rsa` 0.9, affects PKCS#1 v1.5 decryption, not JWT signing/verification), `RUSTSEC-2026-0387`
+  (`crypto-bigint` 0.5 via `p256`/`p384`), and `RUSTSEC-2026-0620` (`curve25519-dalek` 4.1,
+  nightly x86_64 AVX-512 only) in `cargo audit`.
 - **Provider initialization order**: If you use bare `auth-core` with a custom provider, or if
   another dependency in your workspace enables the alternate `jsonwebtoken` backend directly,
   call `jsonwebtoken::crypto::CryptoProvider::install_default()` once at process startup before
@@ -110,7 +112,7 @@ For integration tests, enable the test-only bypass feature:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", features = ["auth", "test-auth-bypass"] }
+tideway = { version = "0.9.2", features = ["auth", "test-auth-bypass"] }
 ```
 
 Then use `TestHost` or the lower-level request DSL to inject either a synthetic
@@ -531,7 +533,7 @@ Requires `auth-breach` feature:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", features = ["auth", "auth-breach"] }
+tideway = { version = "0.9.2", features = ["auth", "auth-breach"] }
 ```
 
 ### Basic Usage
@@ -753,7 +755,7 @@ Requires the `auth-oauth` feature:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", features = ["auth", "auth-oauth"] }
+tideway = { version = "0.9.2", features = ["auth", "auth-oauth"] }
 ```
 
 `tideway::auth::oauth` implements the authorization-code flow with PKCE for Google, GitHub,

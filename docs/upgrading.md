@@ -88,6 +88,34 @@ Upgrade doctor checks inspect `Cargo.toml`, application source, and migration so
 connect to or verify a deployed database, so migration status and constraints must still be checked
 through the application's normal migration and deployment workflow.
 
+## 0.9.1 to 0.9.2: optional feature trims
+
+Tideway 0.9.2 is a drop-in update for `^0.9` applications: `cargo update -p tideway` picks it up
+with no breaking API changes. All builds automatically drop `sea-orm-migration`'s `cli` feature
+(`clap` / `sea-orm-cli`).
+
+PostgreSQL-only applications that want to drop `aws-lc-sys`, bundled SQLite (`libsqlite3-sys`),
+and vendored Swagger UI assets can opt into the new granular `-core` features with
+`default-features = false`:
+
+```toml
+[dependencies]
+tideway = { version = "0.9.2", default-features = false, features = [
+    "auth-core",
+    "jwt-rust-crypto",
+    "database-postgres",
+    "openapi-core",
+    # Add any needed *-core sub-features (auth-mfa-core, auth-oauth-core,
+    # billing-seaorm-core, credits-seaorm-core, organizations-core,
+    # organizations-seaorm-core, api-keys-seaorm-core, etc.)
+] }
+```
+
+See [docs/auth.md](auth.md#selecting-a-jwt-crypto-backend),
+[docs/database_traits.md](database_traits.md#seaorm), and
+[docs/openapi.md](openapi.md#granular-openapi-features) for details and `jwt-rust-crypto`
+trade-offs.
+
 ## 0.9.0 to 0.9.1: behavior changes
 
 Tideway 0.9.1 is a drop-in update for `^0.9` applications: `cargo update -p tideway` picks it up

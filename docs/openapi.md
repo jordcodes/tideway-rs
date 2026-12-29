@@ -19,7 +19,7 @@ default features and enable `openapi-core`:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", default-features = false, features = ["openapi-core"] }
+tideway = { version = "0.9.2", default-features = false, features = ["openapi-core"] }
 ```
 
 ## Configuration
