@@ -35,7 +35,7 @@ features (`billing-seaorm-core`, `credits-seaorm-core`, `organizations-seaorm-co
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", default-features = false, features = ["database-postgres", "billing-seaorm-core"] }
+tideway = { version = "0.9.2", default-features = false, features = ["database-postgres", "billing-seaorm-core"] }
 ```
 
 SQLite-only applications can similarly enable `database-sqlite`. Existing features

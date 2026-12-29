@@ -522,5 +522,5 @@ Email support requires the `email` feature:
 
 ```toml
 [dependencies]
-tideway = { version = "0.9.1", features = ["email"] }
+tideway = { version = "0.9.2", features = ["email"] }
 ```
